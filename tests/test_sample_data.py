@@ -55,8 +55,7 @@ def test_reproduce_los_dos_subcanales(sintetico):
 def test_reproduce_el_efecto_del_envio_gratis(tmp_path):
     """El fenómeno tiene que estar en los datos, o el demo no demuestra nada.
  
-    En el caso real el envío gratis rinde unos 4 puntos menos. El dataset
-    sintético tiene que mostrar una brecha del mismo signo y orden.
+    La demo debe mostrar menor margen en plataformas con envío incluido.
     """
     ruta, _ = sd.escribir(tmp_path / "s.xlsx")
     df = m.calcular(cargar_ventas(ruta))
@@ -71,3 +70,10 @@ def test_ningun_proveedor_lleva_nombre_real(sintetico):
     """El dataset se publica: los proveedores ya nacen pseudonimizados."""
     assert all(str(p).startswith("Proveedor ")
                for p in sintetico[cfg.PROVEEDOR].unique())
+
+
+def test_plataformas_y_envios_de_la_demo_son_genericos(sintetico):
+    assert sintetico[cfg.PLATAFORMA].str.startswith("Marketplace ").all()
+    assert set(sintetico[cfg.METODO_ENVIO]).issubset(
+        {"Entrega local", "Correo A", "Transporte B", "Retiro"})
+    assert sintetico.groupby(cfg.MES).size().to_dict() == sd.OPERACIONES_POR_MES

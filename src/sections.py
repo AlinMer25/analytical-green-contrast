@@ -98,7 +98,7 @@ def unidades(x: float) -> str:
 
 
 def pesos(x: float) -> str:
-    """$317,5 M para millones; $424.437 para el resto.
+    """$125,4 M para millones; $273.450 para el resto.
 
     En modo público devuelve unidades base (ver publicacion()).
     """
@@ -112,17 +112,17 @@ def pesos(x: float) -> str:
 
 
 def pct(x: float, decimales: int = 1) -> str:
-    """+34,1% con signo, para variaciones."""
+    """+12,5% con signo, para variaciones."""
     return f"{x:+.{decimales}f}%".replace(".", ",")
 
 
 def pp(x: float) -> str:
-    """+1,64 pp: variación de un margen, que nunca se expresa en %."""
+    """+1,25 pp: variación de un margen, que nunca se expresa en %."""
     return f"{x:+.2f} pp".replace(".", ",")
 
 
 def porcentaje(x: float, decimales: int = 2) -> str:
-    """23,04%: un nivel, sin signo."""
+    """18,75%: un nivel, sin signo."""
     return f"{x:.{decimales}f}%".replace(".", ",")
 
 
@@ -188,8 +188,8 @@ def seccion_kpis(r: dict, r_ant: dict) -> Seccion:
         "Indicador": nombre,
         "Período": (porcentaje(a) if t == "%" else pesos(a) if t == "$" else f"{a:,.0f}".replace(",", ".")),
         "Anterior": (porcentaje(b) if t == "%" else pesos(b) if t == "$" else f"{b:,.0f}".replace(",", ".")),
-        # El margen varía en puntos porcentuales, nunca en %: "cayó 1,64 pp",
-        # no "cayó 6,6%". Es el invariante I6 del spec.
+        # El margen varía en puntos porcentuales, nunca en %: "cayó 1,25 pp",
+        # no "cayó 5%". Es el invariante I6 del spec.
         "Variación": pp(a - b) if t == "%" else pct(variacion(a, b)),
     } for nombre, a, b, t in filas])
     return Seccion("core.kpis", "Indicadores clave", tablas={"kpis": tabla})

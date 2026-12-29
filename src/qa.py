@@ -1,7 +1,7 @@
 """
 qa.py — Resumen y QA (artefacto A2 del spec, §8).
 
-El A2 es la versión de una página que José lee antes de la reunión, más las
+El A2 es la versión de una página para leer antes de la reunión, más las
 preguntas que probablemente haga y cómo responderlas.
 
 Regla central (invariante I2): todo dato del A2 existe en el A1. Por eso este

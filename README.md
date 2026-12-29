@@ -4,17 +4,17 @@
 
 Toma la planilla de ventas de un canal de e-commerce multimarketplace y genera, en segundos, el informe ejecutivo mensual y su resumen para la reunión de gerencia. Los números se recalculan desde los insumos de la planilla en lugar de leerse de sus fórmulas, se validan antes de escribir una sola línea y quedan congelados para poder reconstruir cualquier mes ya publicado.
 
-![Primera página del informe de muestra](docs/muestra/img/informe-1.png)
+![Vista previa de la demo ficticia](docs/muestra/img/informe-1.png)
 
-> Los informes de muestra están generados con **datos sintéticos** en **modo público**: los montos van en unidades base y los proveedores con pseudónimo. Ver [docs/muestra](docs/muestra).
+> La planilla, los informes y los ejemplos públicos usan un escenario ficticio. Los conteos, proporciones, nombres comerciales y márgenes de la demo se inventaron para ejercitar el motor. Ver [docs/muestra](docs/muestra).
 
 ---
 
 ## El problema
 
-Durante seis meses armé a mano el informe mensual de ventas del canal de dropshipping que analizo. Cada mes repetía las mismas cuentas, y cada mes aparecían los mismos problemas:
+El proyecto nació para automatizar un informe mensual de e-commerce. Estos ejemplos ilustran los problemas que el motor busca detectar:
 
-- **Cifras que cambiaban después de publicadas.** La planilla se seguía cargando después del cierre: un mes presentado con 23,04% de margen terminó siendo 24,51%. La caída que se había informado venía casi entera de la carga de datos.
+- **Cifras que cambiaban después de publicadas.** Ejemplo ficticio: un cierre muestra 18% de margen y el recálculo da 21% al ingresar ventas pendientes. El motor conserva la primera versión y declara el cambio.
 - **La misma métrica con dos valores** en documentos distintos, sin que ninguno dijera de dónde salía cada uno.
 - **Errores silenciosos.** Un costo que la búsqueda no encontraba quedaba en $0,00, y la venta sumaba como ganancia casi todo su monto. Ninguna fórmula daba error.
 
@@ -70,7 +70,7 @@ Requiere Python 3.10 o superior.
 
 ```bash
 python -m src.sample_data          # genera data/sample/ventas_sinteticas.xlsx
-python -m src.report --archivo data/sample/ventas_sinteticas.xlsx --mes 2026-09
+python -m src.report --archivo data/sample/ventas_sinteticas.xlsx --mes 2026-09 --modo publico
 ```
 
 Los dos .docx quedan en `output/`.
@@ -102,20 +102,17 @@ Las recomendaciones de cada mes se escriben en `data/recomendaciones/AAAA-MM.jso
   {
     "id": "2026-10-01",
     "texto": "Corregir el precio en la plataforma con fuga logística",
-    "medir": {"dimension": "Plataforma", "valor": "Macro Env. Gratis",
-              "metrica": "margen_neto", "objetivo": 26.0}
+    "medir": {"dimension": "Plataforma", "valor": "Marketplace E · envío incluido",
+              "metrica": "margen_neto", "objetivo": 24.0}
   }
 ]
 ```
 
 ## Modo público y confidencialidad
 
-El motor trabaja con datos comerciales reales, así que la confidencialidad está resuelta en el código y no depende de la buena voluntad de quien lo usa:
+El repositorio publica solo la demo ficticia. Los insumos reales, snapshots, recomendaciones privadas y salidas locales se excluyen con `.gitignore`.
 
-- Los datos reales, los snapshots, los informes generados, las recomendaciones y el mapa de pseudónimos **están en `.gitignore`**.
-- En **modo público**, los montos se expresan en **unidades base**: 1 u. equivale al 1% de la facturación del mes base. Las proporciones se conservan y la magnitud no. Los márgenes, las variaciones y las participaciones son reales.
-- Los proveedores reciben un **pseudónimo estable** con su rubro, por ejemplo "Proveedor B (tecnología)", que se mantiene igual entre informes.
-- **Después de escribir el archivo, el motor lo vuelve a abrir** y busca montos en pesos y nombres reales. Si encuentra uno, borra el archivo y la generación falla.
+`--modo publico` convierte montos a unidades base, aplica pseudónimos a proveedores y verifica montos y nombres de proveedores detectables en el documento final. **No convierte datos reales en ficticios:** conserva márgenes, variaciones y participaciones del insumo. No publicar una salida de datos reales basándose solo en ese modo.
 
 La política completa está en [docs/04-politica-de-anonimizacion.md](docs/04-politica-de-anonimizacion.md).
 
@@ -143,13 +140,13 @@ src/
   qa.py            Resumen y QA, derivado del informe
   publico.py       modo público y verificación final
   anonymize.py     índices y pseudónimos
-  sample_data.py   2.295 ventas sintéticas con semilla fija
-tests/             186 tests con pytest
+  sample_data.py   1.870 ventas sintéticas con semilla fija
+tests/             203 tests con pytest
 docs/              inventario, spec del modelo, política de datos, apuntes de método
 ```
 
 ```bash
-python -m pytest      # 186 passed
+python -m pytest      # 203 passed
 ```
 
 ### Documentación

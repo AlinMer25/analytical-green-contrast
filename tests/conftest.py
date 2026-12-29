@@ -25,7 +25,7 @@ def _fila(**kw):
     base = {
         cfg.MES: "Julio", cfg.FECHA: "15/07/2026", cfg.CANTIDAD: 1,
         cfg.CLIENTE_ID: "900001", cfg.SKU: "111", cfg.PRODUCTO: "Producto de prueba",
-        cfg.REGIMEN: cfg.REGIMEN_BLANCO, cfg.PLATAFORMA: "Fravega",
+        cfg.REGIMEN: cfg.REGIMEN_BLANCO, cfg.PLATAFORMA: "Marketplace A",
         cfg.METODO_ENVIO: "Flex", cfg.CANAL: cfg.CANAL_VERDE,
         cfg.CATEGORIA: "Cocción", cfg.SUBCATEGORIA: "Cocinas",
         cfg.SUBCATEGORIA_1: "Cocinas Morelli", cfg.PROVEEDOR: "Proveedor A",

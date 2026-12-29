@@ -1,6 +1,6 @@
 # Especificación del modelo de informe
 
-Fase F1 · Contrato funcional del motor
+Fase F1 · Contrato funcional, versión pública
 Versión 1.5 — 13 de noviembre de 2026
 Base empírica: `docs/01-inventario-de-secciones.md`
 
@@ -19,18 +19,9 @@ se puedan discutir y cambiar sin leer el código.
 
 ### El problema que resuelve
 
-Seis meses de informes produjeron tres patologías medibles:
-
-1. Secciones que aparecían y desaparecían sin criterio declarado. Un problema
-   escalado durante tres informes (fuga de envíos) dejó de reportarse sin que
-   nadie lo decidiera.
-2. Reexpresión silenciosa de meses cerrados. Junio se publicó con 235, 240 y
-   249 ventas en tres documentos distintos, sin nota.
-3. El mismo mes con tres cortes comparativos distintos y tres titulares
-   distintos, todos correctos.
-
-Ninguna es un error de análisis. Las tres son consecuencia de que el formato
-nunca fue un contrato, sino una costumbre.
+El motor resuelve tres problemas: módulos que entran o salen sin motivo
+declarado, reexpresiones de cierres que no quedan registradas y cortes
+comparativos que cambian la conclusión sin dejar explícita su ventana.
 
 ---
 
@@ -43,15 +34,11 @@ El motor produce **dos documentos** por ejecución.
 | `A1` | Informe ejecutivo de ventas | Archivo del canal, consulta | Fuente |
 | `A2` | Resumen y QA | Jefe de área, reunión mensual | **Derivado de A1** |
 
-**Formato de salida: `.docx` para ambos.** Es el formato en el que los seis
-meses de informes ya circularon, el que José abre sin fricción y el que admite
-edición manual de último momento antes de una reunión. El motor genera el
-`.docx` directamente con `python-docx`; no hay paso intermedio de conversión.
+**Formato de salida: `.docx` para ambos.** Se genera directamente con
+`python-docx` y admite edición antes de una reunión.
 
-**Regla de derivación.** `A2` no se escribe: se compone a partir de `A1`.
-Todo dato que aparece en `A2` debe existir en `A1`. Si una cifra aparece solo
-en el resumen, es un defecto — fue la causa de la contradicción detectada en
-septiembre (250→341 en la tabla del resumen contra 347→278→374 en la serie).
+**Regla de derivación.** `A2` se compone a partir de `A1`. Todo dato que
+aparece en `A2` debe existir en `A1`.
 
 **Verificación asociada:** test que confirma que todo valor numérico de `A2`
 tiene origen en `A1`. Se implementa en F3.
@@ -74,31 +61,11 @@ Lo que hoy se decide informe por informe, pasa a ser parámetro declarado.
 | `canal` | `ambos` · `canal_verde` · `stock_verde` | `ambos` | Sub-canal incluido en el cálculo |
 | `modo_publicacion` | `interno` · `publico` | `interno` | Activa la anonimización |
 
-**Por qué `corte_comparativo` es parámetro.** Septiembre produjo tres informes
-con tres cortes. Ninguno está mal; el problema es que la elección era
-invisible. Declarada como parámetro, aparece en el encabezado y en la nota
-metodológica, y queda claro por qué dos informes del mismo mes difieren.
-
-**Por qué `canal` es parámetro.** El sector opera dos sub-canales sobre la
-misma planilla. *Canal Verde* publica el catálogo del proveedor y compra recién
-después de vender; *Stock Verde* son los productos que ya demostraron demanda y
-que la empresa pasó a comprar en firme para despachar más rápido. Los dos son
-del mismo sector y los dos los gestiona la misma persona, de modo que el total
-es la cifra correcta y así se reportó siempre. Pero son dos modelos económicos
-distintos —uno inmoviliza capital y el otro no— y el default `ambos` no debe
-impedir aislarlos. Ver `mod.graduacion`.
-
-Los cortes `cuatrimestral`, `semestral` y `anual` todavía no tienen precedente
-en el corpus — la serie arranca en abril de 2026 y el primer cierre anual
-completo será el de diciembre. Se declaran ahora porque el cierre de año ya
-está a la vista y agregar un valor al parámetro después obliga a tocar el
-motor. El balance del Q4 y el cierre 2026 son los primeros usos previstos.
-
-**Por qué `ventana_capacidad` es parámetro.** El inventario mostró que el mismo
-módulo, con el mismo dato, produce conclusiones distintas según el par de meses
-comparado: julio vs. septiembre concluye "la capacidad escala linealmente";
-agosto vs. septiembre concluye "la productividad subió 36,4%". Las dos son
-verdad. La ventana decide el titular, así que la ventana se declara.
+**Por qué declarar los parámetros.** Distintos cortes o ventanas pueden
+dar conclusiones diferentes con la misma base: el resultado debe informar
+cuál usó. El parámetro `canal` permite separar el catálogo sin inventario
+del stock comprado. Los identificadores y valores del esquema se mantienen
+por compatibilidad con la entrada del motor.
 
 ---
 
@@ -126,15 +93,9 @@ composición; `mod.logistica` no.
 Motivos admitidos: `resuelto` · `bajo umbral` · `se dejó de medir` ·
 `absorbido por <id>`.
 
-Esta regla es el requisito central del spec. Sin ella, el formato permite que
-un problema desaparezca del reporting sin haberse resuelto — que es exactamente
-lo que pasó con la fuga de envíos entre agosto y septiembre, después de tres
-meses consecutivos declarada "prioridad máxima".
+Una línea de cierre explica por qué una señal ya no se muestra:
 
-Una línea de cierre no ocupa espacio y cierra el ciclo:
-
-> *Logística de envíos: no se emite este período. Motivo: absorbido por
-> mod.factor_del_mes. Balance del período: −$X (0,18% de facturación).*
+> *Logística de envíos: no se emite en este período. Motivo: bajo umbral.*
 
 ---
 
@@ -176,7 +137,7 @@ Grid de 6 a 9 indicadores con variación vs. período anterior.
 *Mínimo obligatorio:* ventas, unidades, facturación, ganancia neta, margen
 neto, ticket promedio.
 *Invariante:* margen en puntos porcentuales (pp), nunca en %, para no
-confundir "cayó 1,64 pp" con "cayó 1,64%".
+confundir "cayó 1,25 pp" con "cayó 1,25%".
 
 ---
 
@@ -202,8 +163,7 @@ compra nunca.
 Tabla de 8-10 métricas contra el período anterior, con variación.
 El período de comparación lo define `corte_comparativo`.
 *Invariante:* incluye siempre ticket promedio junto a margen. Es el par que
-distingue "vendimos más barato" de "vendimos con peor rentabilidad" — la
-distinción que respondió la pregunta P4 de José en septiembre.
+distingue "vendimos más barato" de "vendimos con peor rentabilidad".
 
 ---
 
@@ -212,26 +172,9 @@ Retoma las recomendaciones del período anterior y cierra cada una con dato.
 
 Estados: `cumplida` · `en curso` · `no abordada` · `superada por los hechos`.
 
-*Origen de la decisión:* el resumen de septiembre incorporó esta sección una
-sola vez, para el compromiso de agosto sobre mantener vivos a los proveedores.
-Produjo el hallazgo más fuerte de los seis meses — los proveedores que
-recibieron mantenimiento mejoraron margen (+1,3 pp Bien Copiado, +0,9 pp Zero)
-y los que no lo recibieron se desplomaron (−5,2 pp Visuar, −10,3 pp Alpaca).
-Un grupo de control involuntario.
-
-Si esta sección hubiera sido núcleo desde junio, la fuga de envíos no habría
-podido desaparecer en silencio.
-
 *Invariante:* se emiten **todas** las recomendaciones del período anterior,
-incluidas las no abordadas. Una recomendación omitida equivale a una
-recomendación silenciosamente abandonada.
-
-*Matiz obligatorio:* cuando el seguimiento se reporta en agregado, el motor
-debe verificar si algún componente del agregado contradice la conclusión. En
-septiembre, Mosconi estaba en el grupo de proveedores mantenidos y perdió 5,8
-pp — tanto como los que quedaron afuera — pero el agregado (25,0% → 25,5%) lo
-tapaba. El spec exige señalarlo. Un argumento que esconde su propio
-contraejemplo se cae en la primera repregunta.
+incluidas las no abordadas. Si el agregado mejora, el motor también debe
+señalar los componentes que contradigan esa lectura.
 
 ---
 
@@ -294,42 +237,18 @@ habría obtenido operando al margen del canal.
 
 **§5.3 — Por qué el balance de envíos no mide una fuga.**
 
-Medido sobre julio–septiembre de 2026, el método con el peor balance de envíos
-del canal (−$2,77 M) tiene a la vez **el mejor margen de todos los métodos
-grandes**: 25,47% contra una referencia de 24,74%. Si fuera una fuga, el margen
-estaría hundido; está por encima del promedio.
+Ejemplo ficticio: un marketplace tiene saldo de flete negativo pero margen
+superior a la referencia porque cobra el envío dentro del precio. Otro,
+con el mismo esquema comercial, tiene saldo negativo y también queda por
+debajo del margen de referencia. Solo el segundo puede ser una fuga,
+si además supera el umbral de participación.
 
-La explicación es operativa: en esa modalidad el costo del flete está
-incorporado al precio de venta. El marketplace registra pago de envío cero —el
-cliente no lo pagó por separado— pero el ingreso ya lo contiene. La pérdida es
-nominal. Lo mismo ocurre en las publicaciones con envío gratis, donde el pago
-registrado es cero por definición.
-
-Durante tres informes consecutivos esa modalidad fue "la fuga más grande" y
-"prioridad máxima". Era la plataforma más grande, nada más.
-
-**Pero la inversa no se cumple, y ése es el punto central.** Que el costo esté
-incorporado al precio es una **política, no un resultado**. Dos plataformas con
-la misma política de envío gratis rinden 19,67% y 18,95% —cinco puntos por
-debajo del canal— mientras otra con la misma política rinde por encima. El
-precio no siempre alcanza a cubrir el flete, y cuando no alcanza, el margen cae
-igual.
-
-La única evidencia de que la política funcionó es el margen. Por eso el módulo
-cruza las dos señales y ninguna sirve sola:
-
-- El **balance de envíos** dice que hubo un costo. No dice si se recuperó.
-- El **margen** dice si se recuperó. No dice por qué.
-
-Aplicado a julio–septiembre, el criterio marca cinco plataformas que
-concentran **$4,79 millones de ganancia no obtenida**. Ninguna de ellas era la
-que los informes venían señalando.
+- El **balance de envíos** dice que hubo un costo, no si se recuperó.
+- El **margen** ayuda a saber si se recuperó, pero no explica por sí solo el motivo.
 
 **[DECISIÓN] Umbral de `mod.evolucion` = dispersión ≥ 1,5×.**
-En junio y julio la semana pico concentraba notoriamente más que el resto. En
-agosto la distribución se emparejó y la sección perdió sentido analítico — pero
-se emitió igual. El umbral evita emitir una sección que solo dice "estuvo
-parejo".
+El umbral evita dedicar una sección a un período sin diferencias semanales
+relevantes.
 
 **[DECISIÓN 31/10/2026] `mod.graduacion` — el mecanismo de graduación.**
 
@@ -342,20 +261,10 @@ total, margen neto y cantidad de operaciones. Más dos datos propios:
 - **El porcentaje del canal que no inmoviliza capital** — la participación de
   Canal Verde sobre el total.
 
-Existe porque el mecanismo es el argumento más fuerte del sector y hasta hoy
-nunca se reportó. Canal Verde publica el catálogo completo sin riesgo, el
-mercado define qué se vende, y recién entonces la empresa compra en firme. Dicho
-de otro modo: **el canal descubre, sin inmovilizar capital, en qué productos
-vale la pena inmovilizarlo.** Eso lo convierte en un insumo de las decisiones de
-compra de la empresa, no solo en un canal de venta.
-
-El módulo también vigila el riesgo del mecanismo. En la medición de septiembre
-de 2026, Stock Verde rindió 17,2% de margen contra 25,6% de Canal Verde, cuando
-hasta agosto los dos iban parejos. La hipótesis a verificar es que comprar en
-firme expone a la caída de precio de mercado entre la compra y la venta — un
-riesgo que el dropshipping no tiene, porque compra al precio del día. Si se
-confirma, la parte que inmoviliza capital es también la que pierde margen, y eso
-es una decisión de negocio, no una observación de informe.
+El módulo distingue vender sin inmovilizar capital de comprar inventario.
+Una diferencia de márgenes entre los dos modelos justifica investigar
+causas (precio, mezcla de productos o tiempos de compra), no atribuirla
+automáticamente al stock.
 
 *Invariante:* el margen de cada sub-canal se reporta por separado. El margen
 agregado solo no permite ver esta divergencia.
@@ -382,60 +291,24 @@ tendencia. La alerta siempre en pesos.**
 | `piso_margen_objetivo` | **26,0%** | Nivel de recuperación declarado |
 | `alarma_por_tendencia` | **3 meses** | Dispara con tres caídas consecutivas, cualquiera sea el nivel |
 
-### 6.1 Por qué no 26% como alarma
+### 6.1 Nivel y tendencia
 
-Se recomendó 26% en junio y en julio y nunca se fijó. Hoy se rompería tres
-meses seguidos (25,53 → 24,68 → 23,04). Una alarma que suena siempre deja de
-ser alarma: a los dos meses se ignora. El 26% queda como **objetivo de
-recuperación**, que es el rol que de verdad cumple.
+La alerta de nivel distingue un desvío de una caída severa. La de tendencia
+se activa ante tres caídas consecutivas aunque no se cruce un piso.
+Ejemplo ficticio: 28% → 27% → 26% → 25% activa la tendencia sin cruzar
+ninguno de los pisos configurados.
 
-### 6.2 Por qué dos niveles y no uno
+### 6.2 Impacto monetario
 
-Un solo umbral trata igual una desviación de medio punto que un derrumbe. Con
-dos, el informe distingue *"esto hay que mirarlo"* de *"esto hay que frenarlo
-ahora"*, y el segundo nivel escala solo: pasa al tope de los puntos de atención
-y entra obligatoriamente en las tres prioridades del resumen para José.
+Ejemplo ficticio: un punto porcentual sobre 100.000 equivale a 1.000;
+sobre 500.000 equivale a 5.000. La diferencia en puntos no basta para
+priorizar la pérdida.
 
-### 6.3 La alarma arranca en octubre — decisión consciente
+> **Regla.** Todo callout de margen reporta la variación en pp, el costo
+> monetario del período y la ganancia contrafáctica al margen anterior.
 
-Con el primer piso en 23,0%, septiembre (23,04%) **no habría disparado**, por
-cuatro centésimas de punto. Y septiembre fue el mes que más caro costó de toda
-la serie: $5,2 millones de ganancia cedida por margen.
-
-Queda registrado porque la decisión fue deliberada: el sistema empieza a medir
-desde octubre en adelante y no se usa para reabrir meses ya cerrados y
-discutidos. Lo que cubre ese hueco es la condición de tendencia.
-
-### 6.4 La condición de tendencia
-
-> Si el margen neto baja **tres meses consecutivos**, se emite el callout aunque
-> ningún piso se haya cruzado.
-
-Es la regla que captura el fenómeno real. El problema de julio a septiembre no
-fue el nivel —todos los meses estuvieron en un rango defendible— sino la
-**deriva sostenida**: 25,53 → 24,68 → 23,04, sin un solo rebote, 2,5 puntos
-acumulados. Cada caída tuvo su justificación razonable por separado, y
-justamente por eso una tendencia estructural terminó leyéndose como tres
-accidentes independientes.
-
-Un piso detecta niveles. Esta condición detecta direcciones. Hacen falta las
-dos.
-
-### 6.5 Por qué en pesos y no en puntos
-
-Este es el hallazgo del análisis de progreso y el spec lo convierte en regla.
-La caída de junio fue de 5,7 pp y costó $4,5M. La de septiembre fue de 1,64 pp
-y costó $5,2M — **más cara, en un tercio de los puntos**. La razón es escala:
-un punto de margen sobre $81M son $810 mil; sobre $317M son $3,2 millones.
-
-Mientras la alarma se mida en puntos, el umbral se queda quieto mientras el
-canal crece, y una compresión cada vez más cara se lee cada vez más chica.
-
-> **Regla.** Todo callout de margen reporta: variación en pp, **costo en pesos
-> del período**, y ganancia contrafáctica al margen del período anterior.
-
-*En `modo_publicacion = publico`, el costo en pesos se expresa como índice o
-como % de la ganancia neta. El invariante monetario no admite excepción.*
+En `modo_publicacion = publico`, el impacto se expresa en unidades base
+o como proporción, no en moneda original.
 
 ---
 
@@ -453,11 +326,8 @@ carga tardía son motivos legítimos— pero no en silencio.
 3. Si la reexpresión supera el 5% en cualquier métrica de cabecera, se emite
    `mod.integridad` como sección propia.
 
-**Lo que esto habría evitado:** junio publicado con 235, 240 y 249 ventas en
-tres documentos. Julio con 432 y 359 unidades —17% de diferencia— sin una nota.
-ICBC agosto con $11,4M y $14,0M. Ninguna cambia las conclusiones; todas
-erosionan la confianza en el analista por un motivo ajeno a la calidad del
-análisis.
+Así, dos cierres con cifras distintas pueden leerse en paralelo sin
+confundir una revisión válida con un error de cálculo.
 
 ---
 
@@ -513,7 +383,7 @@ Se verifican por código en F3. Fallan el build, no advierten.
 | I4 | Toda recomendación tiene ID persistente | Siempre |
 | I5 | Toda reexpresión está declarada en `core.metodologia` | Siempre |
 | I6 | Margen siempre en pp; variaciones monetarias siempre con su % sobre facturación | Siempre |
-| I7 | Toda métrica usada existe en el `Diccionario_Metricas_CanalVerde` | Siempre |
+| I7 | Toda métrica usada existe en el diccionario de métricas | Siempre |
 
 **Sobre I7.** El diccionario ya define 16 métricas con fórmula exacta y 12
 reglas de validación, y establece su propia regla de oro: *ninguna métrica se
@@ -542,17 +412,17 @@ Declarado para que no se discuta después:
 
 | # | Decisión | Estado |
 |---|---|---|
-| D1 | Pisos de margen: 23,0% / 20,0% + tendencia de 3 meses | **Cerrada 31/10.** Conversar el valor con José cuando haya un mes medido con el sistema |
+| D1 | Dos pisos de margen y una regla de tendencia | Parámetros explícitos en `config.py`; ajustar por contexto |
 | D2 | Umbral de `mod.logistica` | **Reemplazada 31/10.** El 0,25% de facturación medía tamaño, no problema. Pasa al criterio de fuga real: balance negativo + brecha ≥ 1,0 pp + participación ≥ 1,0% |
 | D3 | Formato de salida de A1 y A2: `.docx` | **Cerrada 31/10.** Generado con `python-docx` |
 | D4 | Mes base del índice de anonimización: abril 2026 = 100 | **Cerrada.** Decidida 23/10, confirmada 31/10 |
 | D5 | Cortes `cuatrimestral`, `semestral` y `anual`: sin precedente en el corpus | Declarados; se validan con el primer cierre que los use |
 | D6 | Parámetro `canal` y `mod.graduacion` | **Cerrada 31/10.** El total (`ambos`) es la cifra correcta e histórica; el módulo aísla los dos modelos |
-| D7 | Divergencia de margen entre sub-canales desde septiembre | **Abierta.** Verificar producto por producto si el deterioro de Stock Verde viene de la caída de precio posterior a la compra en firme |
-| D8 | `Pago x Envío` contaminada en 44 filas (se copió el costo) | **Cerrada 31/10.** El envío se lee de `Diferencia Envío`, que es un hecho registrado. La versión recalculada queda solo para auditoría |
-| D9 | Envío gratis: la política de incorporar el flete al precio no siempre lo cubre | **Abierta.** Revisar el pricing de las plataformas marcadas con fuga real antes del informe de octubre |
+| D7 | Comparar el margen entre subcanales | Investigar causas antes de atribuir la diferencia al inventario |
+| D8 | `Pago x Envío` puede duplicar el costo de envío | **Cerrada 31/10.** El envío se lee de `Diferencia Envío`, que es un hecho registrado. La versión recalculada queda solo para auditoría |
+| D9 | Envío gratis: la política de incorporar el flete al precio no siempre lo cubre | **Abierta.** Revisar precios donde coincidan las señales de fuga |
 | D10 | Uso del motor con planillas de otra estructura | **Cerrada 12/11.** Se hará por mapeo configurable (esquema canónico: el usuario declara cómo se llaman sus columnas y apaga lo que no aplica), como fase F6 posterior a F5. Se descarta el reconocimiento automático: si adivina mal, calcula con la columna equivocada sin fallar. Límite declarado: la lógica fiscal sigue siendo la del caso original, con partes apagables |
-| D11 | Redacción de los párrafos del informe | **Cerrada 13/11.** El motor genera frases plantilla con los números del período ("La facturación creció 34,1% y el margen cayó 1,64 pp"), que el analista edita y enriquece. La interpretación sigue siendo del analista |
+| D11 | Redacción de los párrafos del informe | **Cerrada 13/11.** El motor genera frases plantilla con los números del período (cifras calculadas para el período), que el analista edita y enriquece. La interpretación sigue siendo del analista |
 
 ---
 

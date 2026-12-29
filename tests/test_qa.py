@@ -37,7 +37,13 @@ def texto(ruta):
 
 
 # Cifras con unidad: $458,4 M · $584.650 · 23,34% · +50,8% · -0,99 pp
-CIFRA = re.compile(r"[+-]?\$[\d.,]+(?: M)?|[+-]?\d+,\d+(?:%| pp)")
+CIFRA = re.compile(r"[+-]?\$\d+(?:\.\d{3})*(?:,\d+)?(?: M)?|[+-]?\d+,\d+(?:%| pp)")
+
+
+def test_cifra_no_incluye_comas_o_puntos_de_la_frase():
+    assert CIFRA.findall("El ticket fue $123.456, el subtotal $42,7 M.") == [
+        "$123.456", "$42,7 M",
+    ]
 
 
 def test_se_genera_el_a2_junto_al_a1(a1_y_a2):

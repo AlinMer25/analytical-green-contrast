@@ -16,10 +16,10 @@ Formato de cada recomendación (solo "id" y "texto" son obligatorios):
 
     {
       "id": "2026-09-01",
-      "texto": "Revisar el precio de Bigote para que cubra el envío",
+      "texto": "Revisar el precio de Marketplace E para que cubra el envío",
       "medir": {
         "dimension": "Plataforma",          # columna de la planilla, o null = total
-        "valor": "Bigote",                  # uno o una lista: ["Zero", "Visuar"]
+        "valor": "Marketplace E · envío incluido",                  # uno o una lista: ["Proveedor A", "Proveedor B"]
         "metrica": "margen_neto",           # margen_neto, facturacion, ganancia_neta u operaciones
         "objetivo": 23.0                    # opcional
       },
@@ -128,7 +128,7 @@ def estado_automatico(antes: float | None, ahora: float | None,
 def contraejemplos(df_antes: pd.DataFrame, df_ahora: pd.DataFrame,
                    medir: dict) -> list[str]:
     """Matiz obligatorio del spec: si la recomendación es sobre un grupo,
-    ¿algún miembro va en contra del agregado? (el caso Mosconi)."""
+    ¿algún miembro va en contra del agregado? (un integrante puede contradecir al conjunto)."""
     valor = medir.get("valor")
     if not isinstance(valor, list) or len(valor) < 2:
         return []

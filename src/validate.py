@@ -4,9 +4,8 @@ validate.py — Las reglas de calidad de datos del diccionario, en código.
 El diccionario de métricas define doce reglas que marcan una fila como
 "revisar". Hasta ahora se aplicaban a ojo. Acá corren solas sobre cada carga.
 
-El origen de todas ellas es un caso real: en el informe de mayo, una heladera
-figuró con 74% de margen por un costo mal cargado. Se detectó a mano, de
-casualidad. La regla 1 existe para que eso no dependa de la suerte.
+Ejemplo: un costo mal cargado puede inflar el margen de una venta sin
+causar un error de fórmula. La primera regla detecta márgenes atípicos.
 
 Cada regla devuelve las filas que la incumplen, con su severidad. Ninguna
 corrige nada por su cuenta: marcar es automático, decidir es de la persona.
@@ -68,7 +67,7 @@ def _r17_costo_cero(d):
     margen de casi 100% y infla la ganancia del mes sin que nada falle.
 
     No estaba en el diccionario. La encontró Marcos revisando el anexo
-    (venta de noviembre 2026 con costo $0,00).
+    (por ejemplo, una venta con costo $0,00).
     """
     return d[cfg.COSTO_UNITARIO].isna() | (d[cfg.COSTO_UNITARIO] <= 0)
 
@@ -259,7 +258,7 @@ def filas_a_revisar(df: pd.DataFrame, hallazgos: list[Hallazgo]) -> pd.DataFrame
     t = df.loc[list(problemas), presentes].rename(columns=columnas)
     t["Qué revisar"] = ["; ".join(problemas[i]) for i in problemas]
     if "Fecha" in t.columns:
-        t["Fecha"] = pd.to_datetime(t["Fecha"], errors="coerce").dt.strftime("%d/%m/%Y")
+        t["Fecha"] = a_fecha(t["Fecha"]).dt.strftime("%d/%m/%Y")   # mismo criterio de fechas
     if "Fila" in t.columns:
         t = t.sort_values("Fila")
     return t.fillna("—").astype(str).reset_index(drop=True)

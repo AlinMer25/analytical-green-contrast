@@ -151,6 +151,11 @@ UMBRAL_DISPERSION_SEMANAL = 1.5   # semana pico / semana valle
 
 MES_BASE_INDICE = "2026-04"   # abril 2026 = 100
 
+# Análisis preliminar del mes (F6, docs/05-spec-analisis-preliminar.md)
+META_SUPERAR_PCT = 10.0       # "superar" = mes anterior + 10%
+UMBRAL_DIA_INCOMPLETO = 0.5   # el último día con menos de la mitad del
+                              # promedio diario se avisa como posible carga parcial
+
 
 # ──────────────────────────────────────────────────────────────────────
 # Reglas de validación — docs/03, hoja "Validaciones"

@@ -6,13 +6,13 @@ Este documento cuenta **por qué** el motor es como es: qué problema resolvía,
 
 ## 1. El punto de partida
 
-Entre abril y octubre de 2026 armé a mano el informe mensual de ventas de un canal de dropshipping multimarketplace: cientos de ventas por mes, más de una decena de plataformas y una lógica fiscal con dos regímenes. Cada mes repetía las mismas cuentas en una planilla y las volcaba a un documento.
+El motor nació al automatizar un informe mensual de e-commerce. La versión pública documenta las decisiones, no los resultados comerciales del caso original.
 
 Antes de escribir una línea de código, hice un **inventario de lo que contenían esos informes**, sección por sección ([01](01-inventario-de-secciones.md)), y una **especificación** con cada sección, cada umbral y cada decisión ([02](02-spec-del-modelo.md)). El inventario mostró problemas que no se veían de a un mes por vez:
 
-| Problema | Ejemplo real |
+| Problema | Ejemplo ilustrativo |
 |---|---|
-| Cifras que cambiaban después de publicadas | Un mes presentado con 23,04% de margen terminó en 24,51% cuando se completó la carga. La caída que se había informado era, en su mayor parte, de la carga de datos. |
+| Cifras que cambiaban después de publicadas | Ejemplo ficticio: un cierre con 18% de margen pasa a 21% al cargar ventas pendientes. |
 | La misma métrica con dos valores | En un mismo mes convivieron dos cifras de productividad por operador, una con todas las categorías y otra sin Tecnología, sin aclararlo. |
 | Secciones que desaparecían sin explicación | Una sección se retiraba un mes sin decir si el problema se había resuelto o solo había cambiado de lugar. |
 | Errores silenciosos | Un costo que la búsqueda no encontraba quedaba en $0,00, y la venta sumaba como ganancia casi todo su monto. |
@@ -61,38 +61,27 @@ El motor escribe frases plantilla con los números y deja marcas `[Completar: �
 
 - **Alternativa descartada:** generar la interpretación con un modelo de lenguaje dentro del motor. Habría producido explicaciones plausibles sin forma de verificarlas. Para eso hay [prompts separados](prompts/05-completar-el-informe.md) con reglas explícitas: no inventar cifras y separar hecho de hipótesis.
 
-### Confidencialidad resuelta en el código
+### Qué verifica el modo público
 
 En **modo público**, los montos se expresan en unidades base (1 u. = 1% de la facturación del mes base) y los proveedores con pseudónimo. Después de escribir el archivo, el motor **lo vuelve a abrir**, busca montos en pesos y nombres reales y, si encuentra uno, borra el archivo y falla.
 
-- **Por qué:** que cada función "debería" anonimizar no garantiza nada. Un nombre real se puede colar por un texto libre, como una recomendación. Revisar el producto final es la única garantía.
+- **Límite:** la verificación no oculta proporciones ni garantiza que todo texto sea seguro para publicar. Por eso los ejemplos del repositorio se generan solo con datos ficticios.
 
 ## 3. Lo que enseñaron los datos reales
 
-Con los tests en verde, corrí el motor sobre la planilla real de octubre y lo comparé contra el resumen que había hecho a mano. **El primer resultado encontró solo el 20% de las ventas del mes y un margen de −323%.** El resumen manual tenía un margen cercano al 26%.
+Los siguientes ejemplos reproducen mecanismos de error en entradas pequeñas,
+sin incluir mediciones del negocio:
 
-| Bug | Causa | Por qué los tests no lo vieron |
+| Problema | Causa | Cobertura |
 |---|---|---|
-| Faltaba el 80% de las ventas | Las fechas llegaban como `2026-10-03` y se interpretaban con el atajo "día primero": el 3 de octubre se leía como el 10 de marzo, y el `2026-10-25` directamente no se leía | Los datos sintéticos tenían las fechas como texto `dd/mm/aaaa` |
-| Margen de −323% | Una sola celda tipeada a mano como texto (`1,21`) hacía que toda la columna se leyera en formato argentino, y el factor de IVA `1.105` pasaba a ser 1.105 entero | Los datos sintéticos tenían todos los números como texto |
-| Una pérdida que se agrandaba aparecía como mejora | La variación se dividía por un número negativo y daba +104% | Ningún dato sintético tenía ganancia negativa |
-| Un factor de IVA `1.105` leído como mil ciento cinco | El formato de número se decidía celda por celda | Apareció con la primera planilla real, antes del cierre de F2 |
-| El informe se caía por un espacio invisible | El encabezado real era `"Pago x Envio "`, con espacio final | — |
+| Ventas asignadas a otro mes | Interpretar una fecha ISO con la regla de día primero | Probar ISO y `dd/mm/aaaa` |
+| Factor de IVA inflado | Mezclar un número nativo `1.105` con texto `1,21` | Probar celdas nativas y texto localizado en la misma columna |
+| Una pérdida mayor aparece como mejora | Dividir la variación por la base negativa | Comparar pérdidas consecutivas |
+| Un encabezado no coincide | Espacio al final de un nombre de columna | Normalizar los encabezados antes de validar |
 
-Cada bug quedó convertido en un test que lo reproduce. Por ejemplo, la misma planilla guardada como texto y con celdas nativas, más una celda tipeada a mano, tiene que dar exactamente el mismo resultado.
-
-**Después de las correcciones:**
-
-| | Diferencia del motor contra el resumen manual |
-|---|---|
-| Ventas del mes anterior (cerrado) | coincidencia exacta |
-| Ventas del mes | +1,4% |
-| Facturación | +0,7% |
-| Margen neto | +0,56 pp |
-
-El mes cerrado coincide exacto. La diferencia del mes en curso son ventas cargadas después de la fecha del resumen manual: el mismo fenómeno de carga tardía que motivó el snapshot.
-
-**La lección:** los tests solo prueban lo que les mostraste. Los datos reales siempre traen una forma que no anticipaste, y por eso la validación final se hace contra un trabajo manual conocido y no contra datos inventados.
+La lección: validar las formas de entrada que aparecen en producción y
+contrastar el resultado con un cálculo de referencia. La demo demuestra el
+funcionamiento, no revela el contraste con informes internos.
 
 ## 4. Lo que haría distinto
 

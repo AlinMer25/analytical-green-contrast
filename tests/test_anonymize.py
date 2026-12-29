@@ -82,8 +82,8 @@ def test_el_mapa_queda_guardado(tmp_path):
 # ── El invariante monetario ───────────────────────────────────────────
  
 @pytest.mark.parametrize("texto", [
-    "La facturación fue de $317.480.000",
-    "ganancia neta $73.160.000 en el mes",
+    "La facturación fue de $125.400.000",
+    "ganancia neta $42.700.000 en el mes",
     "el costo de estructura es 2.570.000 por mes",
 ])
 def test_detecta_montos_absolutos(texto):
@@ -91,10 +91,10 @@ def test_detecta_montos_absolutos(texto):
  
  
 @pytest.mark.parametrize("texto", [
-    "el margen neto fue de 23,04%",
+    "el margen neto fue de 18,75%",
     "la facturación llegó a 1.443,7 puntos de índice",
     "en septiembre de 2026 hubo 748 operaciones",
-    "la brecha fue de 1,64 pp",
+    "la brecha fue de 1,25 pp",
 ])
 def test_no_marca_indices_porcentajes_ni_anios(texto):
     """Un invariante que marca lo que está bien se desactiva al segundo mes."""

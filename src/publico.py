@@ -1,16 +1,10 @@
 """
 publico.py — Modo de publicación público (spec §3, política en docs/04).
 
-Convierte un informe interno en uno que se puede mostrar en el repo o en una
-entrevista sin exponer a la empresa:
-
-    Montos en pesos   → unidades base (1 u. = 1% de la facturación del mes base)
-    Proveedores       → "Proveedor A (rubro)", estable entre informes
-    Márgenes, %, pp   → reales: son el análisis, y solos no revelan tamaño
-
-Y lo verifica DESPUÉS de escribir el .docx: si queda un solo monto o un solo
-nombre real de proveedor, el archivo se borra y la generación falla. Es el
-invariante I1 aplicado al producto final, no a la intención.
+En la salida se expresan montos en unidades base y se pseudonimizan
+proveedores. La comprobación posterior busca moneda y nombres de
+proveedores detectables en el documento. Este modo no vuelve ficticios
+los datos ni verifica todos los tipos de información sensible.
 """
 
 from __future__ import annotations
