@@ -1,29 +1,67 @@
-# Política de datos para el repositorio público
+# Política de anonimización
 
-## Qué se publica
+Versión 1.0 — 27 de octubre de 2026
 
-La planilla de `data/sample/`, los informes de muestra y los ejemplos
-numéricos de la documentación emplean datos ficticios. El generador conserva
-el esquema compatible con el motor, pero inventa los conteos, proporciones,
-tickets, márgenes, nombres de plataformas y etiquetas de entrega. No se
-calibra con la distribución de un comercio real.
+## 1. Procedencia de los datos
 
-## Qué hace el modo público
+Los datos de este repositorio provienen de un canal de venta real que gestioné
+entre 2025 y 2026 en una empresa argentina de retail multimarketplace. Los
+valores monetarios están indexados y los proveedores pseudonimizados por
+confidencialidad comercial. La empresa no se nombra en ningún archivo.
 
-Un documento en `--modo publico` expresa montos en unidades base, usa
-pseudónimos de proveedores y verifica después de la escritura si aparecen
-montos en moneda o nombres de proveedores detectables. Los porcentajes,
-conteos y proporciones siguen viniendo del insumo. No es un mecanismo de
-anonimización integral ni una autorización para publicar datos reales.
+Se declara la procedencia en lugar de presentar los datos como ficticios: el
+valor analítico del proyecto depende de que el caso sea real, y la
+confidencialidad se resuelve por transformación, no por simulación.
 
-## Qué queda fuera
+## 2. Invariante monetario
 
-No se publican planillas ni informes reales, datos de clientes, nombres
-comerciales del caso, proveedores reales, costos, conjuntos de snapshots ni
-métricas comerciales reales, aun cuando se transformen en índices. Los
-insumos de trabajo y el mapa privado se separan mediante `.gitignore`; eso no
-reemplaza revisar los cambios preparados y los archivos generados.
+**Ningún archivo de este repositorio contiene un valor monetario absoluto.**
 
-Antes de publicar una demo, regenerar todos los archivos visibles desde el
-dataset ficticio y revisar las tablas, gráficos, imágenes y textos. Si hay
-duda sobre el origen de un dato, no publicarlo.
+Es la única regla no negociable del proyecto y no depende del criterio del
+autor al momento de publicar: se verifica por código. El test del invariante
+escanea los outputs generados y falla si encuentra un monto en moneda.
+
+## 3. Estándar por categoría
+
+| Categoría | Tratamiento |
+|---|---|
+| Márgenes (bruto, neto) y variación en pp | Reales, sin transformar |
+| Toda variación % y participación % | Reales |
+| Operaciones, unidades vendidas | Reales |
+| Facturación, ganancia bruta/neta, ticket promedio | Índice base 100 (abril 2026 = 100) |
+| Costo de estructura | Solo como ratio sobre ganancia neta. Jamás en moneda |
+| Proveedores | Pseudónimo con rubro: "Proveedor A (línea blanca)" |
+| Operadores | "Operador 1" / "Operador 2" |
+| Plataformas | Reales — son marketplaces públicos |
+| Productos destacados | Nombre real, sin costo de compra |
+
+## 4. Pseudonimización
+
+El mapeo nombre real → pseudónimo vive en `config/pseudonyms_private.json`,
+que está en `.gitignore` y nunca se commitea.
+
+- Los pseudónimos son estables entre informes: el Proveedor A de abril es el
+  Proveedor A de septiembre.
+- Se conserva el rubro porque es lo que da sentido analítico a la
+  comparación. Un proveedor sin rubro es una letra sin información.
+
+## 5. Qué nunca entra al repositorio
+
+- Sueldos o remuneraciones, en cualquier formato
+- Datos de clientes, en cualquier formato
+- Costos de compra por SKU
+- Datos de contacto de proveedores
+- Razón social o nombre comercial de la empresa
+
+## 6. Dataset público
+
+`data/sample/` contiene un dataset sintético generado por código. Reproduce la
+estructura de columnas y los órdenes de magnitud relativos del dataset real,
+no sus valores. Cualquier persona puede clonar el repositorio y ejecutar el
+pipeline completo sin acceso a datos confidenciales.
+
+## 7. Procedimiento ante duda
+
+Si un dato no encaja claramente en una categoría de la sección 3, no se
+publica hasta que la decisión se tome y quede registrada en
+`docs/05-decisiones.md`. Ante la duda, no se publica.

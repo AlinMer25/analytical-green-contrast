@@ -4,11 +4,14 @@ sample_data.py — Genera el dataset sintético que se publica en el repositorio
 Sin esto, el repositorio sería código que nadie puede ejecutar: los datos
 reales no se publican y el motor sin datos no demuestra nada.
 
-El escenario es ficticio: conserva el esquema de entrada y cubre ambos
-regímenes y subcanales, el envío incluido y distintos niveles de margen.
-Los conteos, proporciones, tickets, nombres y márgenes son parámetros
-inventados para la demo, no estimaciones de un comercio existente.
-Con la misma semilla se reproducen las mismas filas.
+El dataset reproduce la **estructura** y los **órdenes de magnitud relativos**
+del caso real —mezcla de regímenes fiscales, crecimiento mensual, efecto del
+envío gratis, dispersión de márgenes por categoría— pero ninguno de sus
+valores. Es un caso verosímil, no un caso real disfrazado.
+
+Está generado con semilla fija, así que dos corridas producen exactamente el
+mismo archivo. Eso lo vuelve parte reproducible del repositorio y no un
+artefacto que cambia cada vez que alguien lo regenera.
 
 Uso:
     python -m src.sample_data
@@ -21,37 +24,41 @@ import pandas as pd
 
 from . import config as cfg
 
-SEMILLA = 731
+SEMILLA = 2026
 
-# Parámetros ficticios para ejercitar las distintas ramas del motor.
-PROPORCION_NEGRO = 0.62
-PROPORCION_STOCK_VERDE = 0.44
+# Proporciones tomadas del caso real. Son las que hacen que el dataset
+# ejercite los mismos caminos del código: la bifurcación fiscal, el filtro
+# de canal, el efecto del envío gratis.
+PROPORCION_NEGRO = 0.91
+PROPORCION_STOCK_VERDE = 0.31
+PROPORCION_ENVIO_GRATIS = 0.23
+
+# Operaciones por mes: la trayectoria de crecimiento del caso real.
 OPERACIONES_POR_MES = {
-    "Abril": 180, "Mayo": 305, "Junio": 275,
-    "Julio": 360, "Agosto": 320, "Septiembre": 430,
+    "Abril": 104, "Mayo": 256, "Junio": 249,
+    "Julio": 347, "Agosto": 555, "Septiembre": 784,
 }
 
-# (plataforma ficticia, peso de muestreo, envío incluido)
 PLATAFORMAS = [
-    ("Marketplace A", 0.28, False),
-    ("Marketplace B", 0.24, False),
-    ("Marketplace C", 0.18, False),
-    ("Marketplace D", 0.14, False),
-    ("Marketplace E · envío incluido", 0.10, True),
-    ("Marketplace F · envío incluido", 0.06, True),
+    ("Fravega", 0.20, False), ("BNA", 0.14, False), ("ICBC", 0.11, False),
+    ("Provincia Compras", 0.10, False), ("Carrefour", 0.06, False),
+    ("Macro", 0.05, False), ("ML1", 0.11, True), ("ML2", 0.07, True),
+    ("Macro Env. Gratis", 0.06, True), ("Provincia Env. Gratis", 0.05, True),
+    ("BNA Env. Gratis", 0.05, True),
 ]
 
 # (categoría, ticket típico, margen típico, desvío del margen)
 CATEGORIAS = [
-    ("Cocción",                     360_000, 0.291, 0.035),
-    ("Tecnologia",                  875_000, 0.212, 0.04),
-    ("Electrodomésticos",           690_000, 0.257, 0.035),
-    ("Pequeños Electro",             95_000, 0.233, 0.05),
-    ("Muebles",                     285_000, 0.305, 0.04),
-    ("Herramientas y Construcción", 130_000, 0.273, 0.045),
-    ("Climatización",               510_000, 0.245, 0.04),
-    ("Aire Libre",                  190_000, 0.296, 0.045),
+    ("Cocción",                     420_000, 0.238, 0.05),
+    ("Tecnologia",                1_600_000, 0.252, 0.06),
+    ("Electrodomésticos",           560_000, 0.186, 0.06),
+    ("Pequeños Electro",             70_000, 0.205, 0.09),
+    ("Muebles",                     310_000, 0.262, 0.07),
+    ("Herramientas y Construcción", 160_000, 0.318, 0.06),
+    ("Climatización",               480_000, 0.272, 0.06),
+    ("Aire Libre",                  240_000, 0.281, 0.08),
 ]
+
 PROVEEDORES = {
     "Cocción": "Proveedor A (línea blanca)",
     "Tecnologia": "Proveedor B (tecnología)",
@@ -63,7 +70,7 @@ PROVEEDORES = {
     "Aire Libre": "Proveedor H (aire libre)",
 }
 
-METODOS_ENVIO = ["Entrega local", "Correo A", "Transporte B", "Retiro"]
+METODOS_ENVIO = ["Flex", "FvG Envios", "Mercadoenvios", "Transporte", "Correo PickIt"]
 
 
 def generar(semilla: int = SEMILLA) -> pd.DataFrame:

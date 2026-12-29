@@ -1,9 +1,24 @@
 """
-anonymize.py — Transforma montos, conserva proporciones y aplica pseudónimos.
+anonymize.py — Convierte resultados reales en resultados publicables.
 
-Estas funciones no vuelven ficticio el insumo. Un índice oculta escala, no
-márgenes ni participaciones. La demo del repo usa datos generados aparte;
-ver docs/04-politica-de-anonimizacion.md.
+El repositorio es público y los datos son de una empresa real. La política
+está en docs/04-politica-de-anonimizacion.md y se resume así:
+
+    Márgenes, variaciones y participaciones      → reales, sin tocar
+    Operaciones y unidades                       → reales
+    Facturación, ganancia, ticket                → índice base 100
+    Costo de estructura                          → solo como ratio
+    Proveedores                                  → pseudónimo con rubro
+    Plataformas                                  → reales, son públicas
+    Costo de compra por SKU                      → NUNCA se publica
+
+El invariante que lo vuelve verificable: **ni un solo valor monetario
+absoluto en ningún archivo publicado**. No es una intención, es una función
+que falla el build.
+
+Por qué indexar y no inventar: indexado, el crecimiento del canal es real y
+comprobable; inventado, el análisis pierde todo su valor. Se publica la
+trayectoria verdadera sin publicar la magnitud.
 """
 
 from __future__ import annotations

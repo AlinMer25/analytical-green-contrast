@@ -4,8 +4,9 @@ validate.py — Las reglas de calidad de datos del diccionario, en código.
 El diccionario de métricas define doce reglas que marcan una fila como
 "revisar". Hasta ahora se aplicaban a ojo. Acá corren solas sobre cada carga.
 
-Ejemplo: un costo mal cargado puede inflar el margen de una venta sin
-causar un error de fórmula. La primera regla detecta márgenes atípicos.
+El origen de todas ellas es un caso real: en el informe de mayo, una heladera
+figuró con 74% de margen por un costo mal cargado. Se detectó a mano, de
+casualidad. La regla 1 existe para que eso no dependa de la suerte.
 
 Cada regla devuelve las filas que la incumplen, con su severidad. Ninguna
 corrige nada por su cuenta: marcar es automático, decidir es de la persona.
@@ -67,7 +68,7 @@ def _r17_costo_cero(d):
     margen de casi 100% y infla la ganancia del mes sin que nada falle.
 
     No estaba en el diccionario. La encontró Marcos revisando el anexo
-    (por ejemplo, una venta con costo $0,00).
+    (venta de noviembre 2026 con costo $0,00).
     """
     return d[cfg.COSTO_UNITARIO].isna() | (d[cfg.COSTO_UNITARIO] <= 0)
 

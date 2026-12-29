@@ -220,7 +220,9 @@ distintos, hay un parámetro oculto. Sacarlo a la superficie y ponerle nombre.
 serie histórica antes de fijarlo.
 
 **Por qué.** Un umbral inventado falla de dos maneras: si es muy bajo suena
-siempre y se ignora a los dos meses; si es muy alto no suena nunca. Si un piso dispara en cada período, no ayuda a distinguir una urgencia.
+siempre y se ignora a los dos meses; si es muy alto no suena nunca. El 26% de
+margen que se recomendó dos veces se habría roto tres meses seguidos: habría
+sido ruido, no alarma.
 
 **Cómo se traslada.** Antes de fijar cualquier umbral, correrlo mentalmente
 contra los últimos períodos. Si hubiera disparado siempre o nunca, está mal.

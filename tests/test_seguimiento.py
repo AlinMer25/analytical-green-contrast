@@ -56,8 +56,8 @@ def test_sin_archivo_pide_completar(sinteticos):
 
 def test_se_emiten_todas_incluso_las_no_medibles(sinteticos):
     escribir("2026-08", [
-        {"id": "2026-08-01", "texto": "Subir margen de Marketplace E · envío incluido",
-         "medir": {"dimension": cfg.PLATAFORMA, "valor": "Marketplace E · envío incluido",
+        {"id": "2026-08-01", "texto": "Subir margen de ML1",
+         "medir": {"dimension": cfg.PLATAFORMA, "valor": "ML1",
                    "metrica": "margen_neto", "objetivo": 99.0}},
         {"id": "2026-08-02", "texto": "Hablar con el proveedor X"},
         {"id": "2026-08-03", "texto": "Cerrar cuenta vieja",
@@ -72,7 +72,7 @@ def test_se_emiten_todas_incluso_las_no_medibles(sinteticos):
 
 
 def test_el_agregado_no_esconde_contraejemplos(sinteticos):
-    """Caso ficticio: grupo con miembros que van en direcciones opuestas."""
+    """El caso Mosconi: grupo con miembros que van en direcciones opuestas."""
     plataformas = list(sinteticos[cfg.PLATAFORMA].dropna().unique())
     escribir("2026-08", [{"id": "g", "texto": "Mantener todas las plataformas",
                           "medir": {"dimension": cfg.PLATAFORMA,

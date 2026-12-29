@@ -16,17 +16,17 @@ def sinteticos():
 # ── Formato argentino ─────────────────────────────────────────────────
 
 @pytest.mark.parametrize("valor, esperado", [
-    (125_420_000, "$125,4 M"),
-    (273_450, "$273.450"),
-    (-3_140_000, "-$3,1 M"),
+    (317_480_000, "$317,5 M"),
+    (424_437, "$424.437"),
+    (-5_200_000, "-$5,2 M"),
 ])
 def test_formato_de_pesos(valor, esperado):
     assert sc.pesos(valor) == esperado
 
 
 def test_el_margen_varia_en_puntos_no_en_porcentaje():
-    """Invariante I6: 'cayó 1,25 pp', nunca 'cayó 5%'."""
-    assert sc.pp(-1.25) == "-1,25 pp"
+    """Invariante I6: 'cayó 1,64 pp', nunca 'cayó 6,6%'."""
+    assert sc.pp(-1.64) == "-1,64 pp"
 
 
 # ── Períodos ──────────────────────────────────────────────────────────

@@ -122,15 +122,15 @@ def test_balance_negativo_con_buen_margen_no_es_fuga():
     compensa. Marcar esto como fuga fue el error de tres informes.
     """
     df = pd.DataFrame({
-        cfg.METODO_ENVIO:  ["Entrega local", "Correo A"],
+        cfg.METODO_ENVIO:  ["FvG Envios", "Mercadoenvios"],
         m.C_BASE:          [100_000_000.0, 10_000_000.0],
         m.C_GANANCIA_NETA: [ 26_000_000.0,  1_800_000.0],   # 26% y 18%
         m.C_DIF_ENVIO:     [ -2_000_000.0,   -500_000.0],   # ambos negativos
         cfg.CANTIDAD:      [            1,             1],
     })
     t = m.fuga_logistica(df, margen_referencia=24.0, participacion_minima=1.0)
-    assert not t.loc["Entrega local", "fuga_real"]      # pierde flete, buen margen
-    assert t.loc["Correo A", "fuga_real"]        # pierde flete Y margen
+    assert not t.loc["FvG Envios", "fuga_real"]      # pierde flete, buen margen
+    assert t.loc["Mercadoenvios", "fuga_real"]        # pierde flete Y margen
 
 
 def test_calcular_sin_columnas_de_envio_opcionales(ventas_mixtas):

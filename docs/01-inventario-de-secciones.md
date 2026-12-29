@@ -1,13 +1,38 @@
-# Inventario de secciones — motor de informes de ventas
+# Inventario de secciones — informes de Canal Verde
 
-Fase F1 · Versión pública del relevamiento
+Fase F1 · Base empírica del modelo de informe
+Relevamiento: 27 de octubre de 2026
+Fuente: 7 informes mensuales y 5 resúmenes QA, junio – septiembre 2026
+
+---
 
 ## 1. Alcance y método
 
-Se relevó qué secciones se repetían en los informes y cuáles solo aparecían
-cuando había un motivo para incluirlas. La matriz conserva la estructura del
-relevamiento, no los nombres de los archivos ni sus resultados comerciales.
-El resumen para gerencia se analiza por separado en la sección 5.
+Este documento no propone una estructura: la **releva**. Cada sección listada
+abajo existe porque apareció en al menos un informe real, y su clasificación
+como núcleo o módulo surge de su frecuencia de aparición, no de un criterio
+de diseño.
+
+**Corpus relevado (7 informes):**
+
+| # | Documento | Mes | Corte comparativo | Secciones |
+|---|---|---|---|---|
+| 1 | Informe_Ventas_Junio_CanalVerde | Junio | Solo MoM | 8 |
+| 2 | Informe_Ventas_Junio_Trimestral | Junio | MoM + trimestre abr-jun | 12 |
+| 3 | Informe_Ventas_Julio_Trimestral | Julio | MoM + trimestre may-jul | 12 |
+| 4 | Informe_Ventas_Agosto_Trimestral | Agosto | MoM + trimestre jun-ago | 12 |
+| 5 | Informe_Ventas_Septiembre_Trimestral | Septiembre | MoM + trimestre jul-sep | 12 |
+| 6 | Informe_Ventas_Septiembre_Trimestral_v2 | Septiembre | MoM + trimestre jul-sep | 13 |
+| 7 | Informe_Ventas_Septiembre_Bimestral | Septiembre | Bimestre ago-sep | 12 |
+
+**Fuera de corpus:** abril y mayo 2026 no existen como informe. La serie de
+datos los incluye (reconstruidos desde el informe de junio trimestral), pero
+no hay documento del que relevar secciones. El inventario arranca en junio.
+
+Los resúmenes QA para José son un **artefacto distinto**, con estructura
+propia, y se relevan por separado en la sección 5.
+
+---
 
 ## 2. La matriz
 
@@ -87,26 +112,69 @@ condiciones presentes en los meses donde aparece y ausentes donde no.
 
 ### 4.1 El hallazgo del inventario: los módulos que se apagaron sin cerrar
 
-Un balance de flete negativo no demuestra pérdida cuando el cliente ya pagó
-el flete dentro del precio. Retirar una métrica que induce a error es
-correcto; dejar de mostrarla sin explicar el motivo hace que el lector no
-pueda distinguir la decisión de un olvido. Lo mismo pasa si un análisis
-semanal se mueve a otro módulo sin avisar.
+Dos módulos desaparecen en septiembre sin una línea que lo explique.
 
-**Requisito:** declarar condiciones de entrada y salida. Si un módulo deja
-de emitirse, indicar si se resolvió, bajó del umbral, se dejó de medir o
-quedó absorbido por otra sección.
+**Logística de envíos** corrió tres meses consecutivos con el mismo
+diagnóstico. Junio: prioridad máxima. Julio: "prioridad máxima para agosto",
+con el responsable identificado. Agosto: "tercer mes consecutivo en rojo", "es
+el mismo diagnóstico hace tres meses y sigue sin resolverse". Y en septiembre
+la sección **no existe**: sin cifra de cierre y sin nota.
+
+**El motivo, confirmado después del relevamiento (31/10/2026).** La sección se
+retiró por decisión deliberada y por una razón sólida: el balance de envíos no
+era una métrica objetiva. Registra como pérdida un costo que está incorporado
+al precio de venta, de modo que las modalidades con flete incluido aparecen
+sistemáticamente en rojo aunque el costo esté recuperado. Medido sobre
+julio–septiembre, el método con el peor balance del canal resultó tener a la
+vez el mejor margen de todos los métodos grandes.
+
+Retirar una métrica que induce a error es lo correcto. **Lo que faltó fue
+dejarlo escrito.** Sin esa línea, una decisión bien tomada es indistinguible de
+un olvido, y el lector del informe siguiente —o el propio autor seis meses
+después— no tiene forma de saber cuál de las dos cosas pasó.
+
+**Evolución dentro del mes** corre cuatro informes y desaparece en el
+mismo corte, pese a que septiembre es precisamente el mes donde el dato
+semanal era más revelador — la curva de apagado de Tecnología ($56,7M → $3,5M)
+es exactamente una evolución intramensual, y aparece reubicada dentro de
+"Factor del mes" en lugar de en su sección.
+
+**Lo que esto le exige al modelo.** Un módulo no puede tener solo condición
+de entrada: necesita **condición de salida declarada**. Si una sección deja de
+reportarse, el informe debe decir por qué — se resolvió, bajó del umbral, se
+dejó de medir, o la métrica resultó no ser válida.
+
+La regla nació pensada para atrapar olvidos y resultó servir para algo mejor:
+**registrar decisiones correctas que de otro modo parecen olvidos.** El caso de
+la logística es exactamente eso. Una línea de cierre no cuesta nada y convierte
+un hueco inexplicado en una decisión documentada.
+
+Esta regla —*todo módulo declara entrada y salida*— es el primer requisito
+funcional que el inventario produce.
 
 ### 4.2 El mismo módulo con tres nombres
 
-Ejemplo ficticio: una ventana muestra 90 → 92 operaciones por persona
-(capacidad estable); otra, 65 → 92 (un aumento). Los dos titulares son
-compatibles porque comparan períodos distintos. La ventana debe quedar
-declarada, no elegida implícitamente por quien redacta.
+La sección de capacidad aparece en los tres informes de septiembre bajo tres
+títulos y tres enfoques distintos:
+
+| Versión | Título | Comparación | Hallazgo |
+|---|---|---|---|
+| Sep·T | "Capacidad operativa y productividad" | jul → ago → sep | Ganancia por operador: $29,7M → $29,2M → $36,6M |
+| Sep·v2 | "Capacidad operativa: la métrica de escalamiento" | jul vs. sep | 338 vs. 341 operaciones por operador: escala lineal |
+| Sep·B | "Productividad operativa del equipo" | ago vs. sep | 250 → 341 por operador: +36,4% |
+
+Los tres son correctos y los tres miden cosas distintas sobre los mismos
+datos. La elección del par de meses a comparar **cambia la conclusión**: v2
+concluye "la capacidad escala de forma lineal", el bimestral concluye "la
+productividad subió 36%". Ambas son verdad y se excluyen mutuamente como
+titular.
+
+Para el modelo: cuando un módulo admite más de una ventana de comparación, la
+ventana es **parámetro declarado**, no decisión implícita del redactor.
 
 ---
 
-## 5. El artefacto secundario: Resumen y QA para gerencia
+## 5. El artefacto secundario: Resumen y QA para José
 
 Es un documento aparte, derivado del informe, con destinatario y función
 propios. Estructura relevada sobre 5 ejemplares (jun, jul, ago, sep, sep·B):
@@ -123,10 +191,23 @@ propios. Estructura relevada sobre 5 ejemplares (jun, jul, ago, sep, sep·B):
 | Preguntas clave (P1…Pn) | 5/5 | Núcleo. 8 preguntas en jun-ago, 11 en sep |
 | Antes de entrar a la reunión | 5/5 | Núcleo |
 
-**El módulo que debería ser núcleo.** Un informe tiene que retomar los
-compromisos anteriores, medir el resultado e indicar qué quedó pendiente.
-Incluso si un grupo mejora en promedio, mostrar los casos que contradicen
-esa conclusión evita recomendaciones engañosas.
+**El módulo que debería ser núcleo.** El resumen de septiembre bimestral
+incorpora una sección que ninguno de los anteriores tiene: *"Mantener vivos
+los demás proveedores"*, que retoma textualmente el compromiso asumido en el
+informe de agosto y lo cierra con números (+41,3% operaciones, +61,8%
+ganancia, margen conjunto de 25,0% a 25,5%).
+
+Es la única vez en todo el corpus que un informe **cierra el ciclo de una
+recomendación anterior**. Y produjo el hallazgo más fuerte de los seis meses:
+los proveedores que recibieron trabajo de mantenimiento mejoraron margen, los
+que no lo recibieron se desplomaron. Un grupo de control involuntario.
+
+Si esa sección hubiera sido núcleo desde junio, la fuga de envíos no habría
+podido desaparecer en silencio: el informe de septiembre habría estado
+obligado a reportar qué pasó con la prioridad número uno de agosto.
+
+**Decisión que esto sugiere para F1:** el seguimiento de recomendaciones del
+período anterior pasa a núcleo, en ambos artefactos.
 
 ---
 
@@ -134,15 +215,34 @@ esa conclusión evita recomendaciones engañosas.
 
 ### 6.1 Reexpresión silenciosa de meses cerrados
 
-En un ejemplo ficticio, el cierre inicialmente registra 120 ventas y una
-carga tardía lo lleva a 135. La reexpresión es válida: lo que falta es
-declarar la versión, el valor anterior, el nuevo y el motivo.
+Cada informe reexpresa los meses anteriores sin nota que lo declare:
 
-### 6.2 Dos bases para la misma métrica
+| Mes | Primera publicación | Reexpresión posterior | Δ |
+|---|---|---|---|
+| Junio | 235 ventas · $77,90M | 240 → 249 ventas · $81,04M | +6,0% ventas |
+| Julio | 340 ventas · $109,10M | 347 ventas · $116,50M | +6,8% facturación |
+| Agosto | 530 ventas · $228,92M | 555 ventas · $236,80M | +3,4% facturación |
 
-Una tabla puede contar solo parte del catálogo y otra el total. Ambas
-pueden ser correctas, pero no deben presentar su resultado con el mismo
-nombre si la base es distinta.
+Las unidades de julio figuran como **432** en el informe de julio y **359** en
+el de agosto. Es la discrepancia más grande de la serie (−17%) y no tiene nota.
+
+A nivel plataforma ocurre lo mismo: ICBC agosto aparece con $11,4M en el
+informe de agosto y $14,0M en la base depurada; Frávega con $93,3M y $96,9M.
+
+Las causas son legítimas —depuración, ventas canceladas, carga tardía— pero
+ninguna está declarada en el documento. **Dos informes abiertos lado a lado
+muestran cifras distintas para el mismo mes sin explicación.**
+
+### 6.2 Contradicción interna en el informe de septiembre
+
+El resumen bimestral publica dos valores para la misma métrica: la tabla
+comparativa indica 250 → 341 operaciones por operador; la serie reconstruida
+desde ventas y dotación da 347 → 278 → 374. Las dos cifras están en el mismo
+documento.
+
+El origen es la diferencia de base —una mide solo la base manual sin
+Tecnología, la otra el total— pero el documento no distingue las dos bases al
+nombrar la métrica.
 
 ### 6.3 Categoría cargada con dos grafías
 
@@ -180,8 +280,10 @@ declarado, sino una decisión tomada informe por informe.
    —la grafía de Tecnología— se corrige en el pipeline o se documenta como
    transformación.
 
-Los puntos 7 y 8 conectan el inventario con el contrato de métricas y las
-reglas de validación que usa el motor.
+Los puntos 7 y 8 conectan directamente con el
+`Diccionario_Metricas_CanalVerde`, que ya define 16 métricas con fórmula
+exacta y 12 reglas de validación. F2 construye la capa de métricas sobre ese
+diccionario, no desde cero.
 
 ---
 
