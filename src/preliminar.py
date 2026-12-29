@@ -264,3 +264,63 @@ def analizar(df: pd.DataFrame, periodo: str | None = None,
         diario=acumulado_diario(actual, mes_anterior_entero, dia, dias_mes),
         hallazgos=hallazgos, revisar=revisar, actual=actual,
     )
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Línea de comandos
+# ──────────────────────────────────────────────────────────────────────
+
+def generar(archivo, periodo: str | None = None, canal: str = "ambos",
+            hasta: int | None = None, salida=None):
+    """De la planilla a la página HTML.
+
+    Con canal='ambos' arma tres paneles (todo el canal, Canal Verde y Stock
+    Verde), todos con el MISMO período y el MISMO día de corte, para que
+    cambiar de pestaña compare lo mismo.
+    """
+    from pathlib import Path
+
+    from .ingest import cargar_ventas, filtrar_canal
+    from .preliminar_html import escribir   # import local: el HTML importa este módulo
+
+    df = cargar_ventas(archivo)
+    todo = analizar(filtrar_canal(df, canal), periodo, hasta)
+    analisis = {canal: todo}
+    if canal == "ambos":
+        for sub in ("canal_verde", "stock_verde"):
+            try:
+                analisis[sub] = analizar(filtrar_canal(df, sub), todo.periodo, todo.dia_corte)
+            except ValueError:
+                pass                       # ese sub-canal no vendió en el mes: sin pestaña
+
+    nombre = f"Preliminar_{todo.periodo}_d{todo.dia_corte:02d}"
+    nombre += "" if canal == "ambos" else f"_{canal}"
+    salida = Path(salida) if salida else cfg.DIR_SALIDA / f"{nombre}.html"
+    return escribir(analisis, salida), todo
+
+
+def main() -> None:
+    import argparse
+
+    p = argparse.ArgumentParser(description="Análisis preliminar del mes en curso.")
+    p.add_argument("--archivo", required=True, help="Planilla .xlsx de ventas")
+    p.add_argument("--mes", help="AAAA-MM. Por defecto, el mes de la última venta cargada")
+    p.add_argument("--canal", default="ambos", choices=["ambos", "canal_verde", "stock_verde"])
+    p.add_argument("--hasta", type=int,
+                   help="Día de corte. Por defecto, la última fecha con ventas del mes")
+    a = p.parse_args()
+
+    try:
+        ruta, todo = generar(a.archivo, a.mes, a.canal, a.hasta)
+    except PermissionError as e:
+        raise SystemExit(f"No se pudo guardar {e.filename}. ¿Está abierto en el navegador "
+                         "o en otro programa? Cerralo y volvé a correr el comando.")
+    except ValueError as e:
+        raise SystemExit(str(e))
+    print(f"Análisis preliminar generado: {ruta}")
+    if todo.advertencia_ultimo_dia:
+        print(f"Atención: {todo.advertencia_ultimo_dia}")
+
+
+if __name__ == "__main__":
+    main()

@@ -93,6 +93,16 @@ python -m src.report --archivo data/raw/ventas.xlsx --mes 2026-10 --corte bimest
 | `--dotacion "2026-09=2,2026-10=3"` | Activa la sección de capacidad y productividad |
 | `--carga` / `--carga-justificacion` | Activa la sección de carga del período siguiente |
 
+### Análisis preliminar del mes
+
+Durante el mes, antes del cierre, para ver la tendencia y reparar datos con tiempo:
+
+```bash
+python -m src.preliminar --archivo data/raw/ventas.xlsx
+```
+
+Genera una página HTML interactiva en `output/`: avance del mes, comparación a igual día contra el mes anterior, proyección lineal al cierre con el ritmo necesario para igualar o superar, qué plataformas, categorías y proveedores aceleran o frenan, y el anexo de filas a reparar con buscador. Toma por defecto la última fecha con ventas cargadas; `--hasta DD` fuerza otro día. Es de uso interno. Ver el [spec](docs/05-spec-analisis-preliminar.md).
+
 ### Recomendaciones con seguimiento
 
 Las recomendaciones de cada mes se escriben en `data/recomendaciones/AAAA-MM.json`. El informe de ese mes las publica con un ID, y el del mes siguiente las retoma una por una: si la recomendación dice qué medir, el motor busca el dato y propone el estado (cumplida, en curso o no abordada).
@@ -145,15 +155,17 @@ src/
   charts.py        gráficos (en memoria, sin archivos intermedios)
   report.py        informe .docx y línea de comandos
   qa.py            Resumen y QA, derivado del informe
+  preliminar.py    análisis preliminar del mes: cálculos y línea de comandos
+  preliminar_html.py  la página HTML interactiva del preliminar
   publico.py       modo público y verificación final
   anonymize.py     índices y pseudónimos
   sample_data.py   2.295 ventas sintéticas con semilla fija
-tests/             201 tests con pytest
+tests/             209 tests con pytest
 docs/              inventario, spec del modelo, política de datos, apuntes de método
 ```
 
 ```bash
-python -m pytest      # 201 passed
+python -m pytest      # 209 passed
 ```
 
 ### Documentación
