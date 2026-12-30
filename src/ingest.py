@@ -42,6 +42,36 @@ def a_fecha(serie: pd.Series) -> pd.Series:
     return argentina.fillna(iso)          # lo que no es argentino, se prueba ISO
 
 
+def detectar_fechas_malas(original: pd.Series, fecha: pd.Series) -> pd.Series:
+    """Dice qué tiene de malo cada fecha; texto vacío si está bien (regla R18).
+
+    original: la celda tal como está en la planilla ('1/09/20206').
+    fecha:    lo que entendió a_fecha() (nada, si no la pudo leer).
+    """
+    # Las ventas se cargan en orden, así que las filas de alrededor dicen qué
+    # fecha se espera. La mediana de 21 filas (10 antes, 10 después) no se
+    # mueve aunque una o dos estén mal. Atrapa el año equivocado pero posible:
+    # un '05/01/2026' cargado entre ventas de enero de 2027.
+    dias = (fecha - pd.Timestamp("2000-01-01")).dt.days
+    esperado = dias.rolling(21, center=True, min_periods=5).median()
+    lejos = (dias - esperado).abs() > cfg.DIAS_LEJOS_DE_VECINAS
+
+    # Se escribe de menor a mayor prioridad: el último motivo pisa al anterior.
+    motivo = pd.Series("", index=fecha.index, dtype=object)
+    motivo[lejos] = "muy lejos de las filas vecinas"
+    motivo[fecha > pd.Timestamp.now()] = "está en el futuro"
+    motivo[fecha.dt.year < cfg.ANIO_MINIMO] = "año imposible"
+    motivo[fecha.isna()] = "no se puede leer"
+
+    def como_se_ve(x) -> str:
+        return x.strftime("%d/%m/%Y") if hasattr(x, "strftime") else str(x).strip()
+
+    vacia = original.isna() | (original.astype(str).str.strip() == "")
+    motivo[vacia] = "sin fecha"
+    return pd.Series([m if m in ("", "sin fecha") else f'"{como_se_ve(o)}" {m}'
+                      for o, m in zip(original, motivo)], index=fecha.index, dtype=object)
+
+
 def a_numero(serie: pd.Series) -> pd.Series:
     """Convierte texto a número decidiendo el formato por columna.
 
@@ -275,8 +305,16 @@ def cargar_ventas(ruta, canal: str = "ambos", hoja: str = cfg.HOJA_VENTAS) -> pd
 
     verificar_columnas(df)
     df = convertir_numeros(df)
+    original = df[cfg.FECHA].copy()              # antes de convertir: es lo que se muestra
     df[cfg.FECHA] = a_fecha(df[cfg.FECHA])
     df = descartar_filas_vacias(df)
+    # Se revisa con todas las ventas juntas, antes de filtrar por canal: así
+    # las filas vecinas son las de la planilla.
+    df[cfg.FECHA_MAL] = detectar_fechas_malas(original.loc[df.index], df[cfg.FECHA])
+    # Una fecha imposible no se usa: si no, un "2062" pasaría a ser el último
+    # mes cargado. La venta queda sin fecha y la R18 la avisa.
+    imposible = (df[cfg.FECHA].dt.year < cfg.ANIO_MINIMO) | (df[cfg.FECHA] > pd.Timestamp.now())
+    df.loc[imposible, cfg.FECHA] = pd.NaT
     df = normalizar_texto(df)
     df = filtrar_canal(df, canal)
 

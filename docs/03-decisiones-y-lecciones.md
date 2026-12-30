@@ -30,10 +30,10 @@ La planilla ya tiene una columna de ganancia neta, y leerla habría sido lo más
 
 ### Validar antes de escribir
 
-Hay 17 reglas de calidad (R01–R17), con severidad alta, media o baja. Los hallazgos aparecen en el informe, y con `--estricto` el informe no se genera si hay alguno de severidad alta.
+Hay 19 reglas de calidad (R01–R19), con severidad alta, media o baja. Los hallazgos aparecen en el informe, y con `--estricto` el informe no se genera si hay alguno de severidad alta.
 
 - **Por qué:** un informe con un número mal calculado y bien presentado hace más daño que no tener informe.
-- **Lo que pasó:** el diccionario de métricas original definía 13 reglas. Las cuatro últimas (R14 a R17) salieron de revisar los datos reales. La R17 la encontré revisando a mano el anexo de filas a revisar: un costo en $0,00 que ninguna regla marcaba.
+- **Lo que pasó:** el diccionario de métricas original definía 13 reglas. Las seis últimas (R14 a R19) salieron de revisar los datos reales. La R17 la encontré revisando a mano el anexo de filas a revisar: un costo en $0,00 que ninguna regla marcaba. La R18 (fechas mal tipeadas) apareció al contar la historia completa: dos ventas tenían el año mal escrito, no caían en ningún mes y ningún control por mes podía verlas.
 
 ### Congelar lo publicado
 

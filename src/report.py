@@ -104,7 +104,8 @@ def escribir(secciones: list[sc.Seccion], periodo: str, ruta: Path,
              filas_analizadas: int, hallazgos: list,
              reexp: pd.DataFrame | None = None,
              corte: str = "trimestral", publico: bool = False,
-             revisar: pd.DataFrame | None = None) -> Path:
+             revisar: pd.DataFrame | None = None,
+             excluidas: int = 0, monto_excluido: float = 0.0) -> Path:
     """Arma el .docx a partir de las secciones."""
     doc = Document()
     estilo = cast(ParagraphStyle, doc.styles["Normal"])   # le aclara el tipo a Pylance
@@ -148,6 +149,9 @@ def escribir(secciones: list[sc.Seccion], periodo: str, ruta: Path,
             "recalculados por el motor desde sus insumos. El margen del período "
             "es ponderado por facturación. Los márgenes varían en puntos "
             f"porcentuales (pp). Corte comparativo declarado: {corte}.")
+    if excluidas:
+        nota += (f" No se cuentan {excluidas} venta(s) por {sc.pesos(monto_excluido)} (con IVA) "
+                 "porque les falta un dato clave para la contabilidad (R19).")
     if publico:
         nota += (f" Versión pública: los montos se expresan en unidades base "
                  f"(1 u. = 1% de la facturación de {sc.nombre_periodo(cfg.MES_BASE_INDICE)}) "
@@ -205,11 +209,20 @@ def generar(archivo, periodo: str, canal: str = "ambos",
     df = cargar_ventas(archivo, canal=canal)
     del_periodo = sc.filtrar_periodo(df, periodo)
 
-    hallazgos = val.validar(del_periodo)
+    hallazgos = val.validar_periodo(del_periodo, df)
     if estricto and any(h.severidad == val.ALTA for h in hallazgos):
         altas = ", ".join(h.id for h in hallazgos if h.severidad == val.ALTA)
         raise SystemExit(f"Modo estricto: hay hallazgos de severidad alta ({altas}). "
                          "Corregí la planilla o generá sin --estricto.")
+
+    # Solo se analizan las ventas con los datos clave completos. La validación
+    # ya corrió sobre todas, así que las que quedan afuera figuran en el anexo.
+    todas = df
+    df = df[val.completas(df)]
+    afuera = del_periodo[~val.completas(del_periodo)]
+    del_periodo = sc.filtrar_periodo(df, periodo)
+    if del_periodo.empty:
+        raise SystemExit(f"No hay ventas con datos completos en {periodo}.")
 
     params = params or md.Parametros()
     corte = params.corte
@@ -242,9 +255,10 @@ def generar(archivo, periodo: str, canal: str = "ambos",
         if publico:
             pub.limpiar_secciones(secciones, mapa)
 
-        revisar = None if publico else val.filas_a_revisar(del_periodo, hallazgos)
+        revisar = None if publico else val.filas_a_revisar(todas, hallazgos)
         ruta = escribir(secciones, periodo, salida, len(del_periodo), hallazgos,
-                        reexp, corte, publico, revisar)
+                        reexp, corte, publico, revisar,
+                        len(afuera), float(afuera[cfg.MONTO].sum()))
 
         # A2: el Resumen y QA sale de las MISMAS secciones (invariante I2).
         from . import qa                    # import local: qa importa report

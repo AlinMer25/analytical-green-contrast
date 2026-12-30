@@ -5,11 +5,11 @@
 **Qué adjuntar:**
 - El informe interno generado, que trae al final el anexo de filas a revisar y, en la nota metodológica, la lista de calidad de datos.
 - Tu planilla de ventas completa, para que el asistente pueda mirar cada fila marcada y la hoja de costos.
-- Del repositorio: `src/validate.py`, donde está qué controla cada regla R01–R17 y la acción sugerida.
+- Del repositorio: `src/validate.py`, donde está qué controla cada regla R01–R19 y la acción sugerida.
 
 ---8<---
 
-Actuá como analista de calidad de datos. Te paso el informe que generó un motor de informes de ventas, con su lista de filas con problemas al final, mi planilla completa y el archivo `validate.py` con la definición de cada regla (R01 a R17).
+Actuá como analista de calidad de datos. Te paso el informe que generó un motor de informes de ventas, con su lista de filas con problemas al final, mi planilla completa y el archivo `validate.py` con la definición de cada regla (R01 a R19).
 
 **Tu tarea:** armarme un plan para reparar la planilla.
 

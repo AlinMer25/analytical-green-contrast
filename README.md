@@ -46,9 +46,10 @@ Cada corrida produce **dos documentos**:
 ### Decisiones de diseño
 
 - **Recalcular, no leer.** El motor recalcula la ganancia neta desde precio, comisión, costo, IVA, IIBB y envío. Si su resultado difiere de la columna de la planilla, eso también es un hallazgo.
-- **Validar antes de escribir.** Hay 17 reglas, de R01 a R17. Las cuatro últimas no estaban en el diccionario de métricas: salieron de revisar datos reales. Con `--estricto`, el informe no se genera si hay hallazgos de severidad alta.
+- **Validar antes de escribir.** Hay 19 reglas, de R01 a R19. Las seis últimas no estaban en el diccionario de métricas: salieron de revisar datos reales. Con `--estricto`, el informe no se genera si hay hallazgos de severidad alta.
 - **Congelar lo publicado.** `--publicar` guarda una foto del mes con su huella SHA-256. Cuando ese mes cambia después, el informe siguiente lo declara: los cambios menores van a la nota metodológica y los de 5% o más tienen sección propia.
 - **Las secciones se ganan su lugar.** El núcleo sale siempre. Los módulos (fuga logística, evolución semanal, capacidad del equipo…) aparecen solo si se cumple su condición de entrada. Si un mes no tiene nada que decir sobre un tema, ese tema no ocupa espacio.
+- **Solo se cuentan ventas con los datos contables completos.** Si falta la fecha, el régimen, el precio, el costo, el IVA, la comisión o el envío, la venta queda afuera y el informe dice cuántas son y por cuánto. Si falta el cliente, el ID de orden o la categoría, se cuenta igual.
 - **El resumen no calcula nada.** Todo dato del Resumen y QA existe en el informe completo, y un test lo verifica cifra por cifra.
 - **El texto lo termina el analista.** El motor escribe frases plantilla con los números y deja marcas `[Completar: …]` donde hace falta interpretación. No inventa explicaciones.
 
@@ -148,7 +149,7 @@ La política completa está en [docs/04-politica-de-anonimizacion.md](docs/04-po
 src/
   config.py        nombres de columna, umbrales y rutas: todo lo que es criterio
   ingest.py        lectura de la planilla: fechas, números, errores de fórmula
-  validate.py      reglas de calidad R01-R17 y anexo de filas a revisar
+  validate.py      reglas de calidad R01-R19 y anexo de filas a revisar
   metrics.py       recálculo de márgenes y agregaciones
   snapshot.py      congelado de datasets con huella SHA-256
   sections.py      secciones del núcleo, con frases plantilla
@@ -164,12 +165,12 @@ src/
   publico.py       modo público y verificación final
   anonymize.py     índices y pseudónimos
   sample_data.py   2.295 ventas sintéticas con semilla fija
-tests/             230 tests con pytest
+tests/             267 tests con pytest
 docs/              inventario, spec del modelo, política de datos, apuntes de método
 ```
 
 ```bash
-python -m pytest      # 230 passed
+python -m pytest      # 267 passed
 ```
 
 ### Documentación

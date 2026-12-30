@@ -460,6 +460,31 @@ empezaban en abril. La planilla tenía enero, febrero y marzo completos.
 **Por qué.** Un informe muestra lo que alguien decidió mostrar. Para saber
 qué datos hay, se cuenta en la fuente.
 
+### 8.6 El control tiene que mirar más allá del filtro
+
+**Qué.** Dos ventas con el año mal escrito no entraban en ningún mes. El anexo
+de errores tampoco las mostraba, porque primero filtraba por mes y después
+controlaba. La regla R18 mira la planilla entera, antes del filtro.
+
+**Por qué.** Si el error es justo lo que hace que la fila no pase el filtro,
+un control posterior nunca la va a ver.
+
+**Cómo se traslada.** Al lado de cada filtro, contar cuántas filas quedaron
+afuera y por qué. "Entraron 780 de 782" se nota; "hay 780", no.
+
+### 8.7 Un cero puede ser un vacío disfrazado
+
+**Qué.** El motor preguntaba "¿la celda está vacía?". Un costo en $0,00 no
+está vacío, así que la venta pasaba como completa, con casi todo su precio
+contado como ganancia.
+
+**Por qué.** Cada columna tiene su propio "falta". En el envío, cero es un
+valor real (envío gratis). En el costo, cero significa que la búsqueda no
+encontró el producto. La lista se decide columna por columna.
+
+**Cómo se traslada.** Antes de promediar cualquier columna: ¿qué significa
+acá un cero?
+
 ---
 
 *Marcos Olmedo Wasmuth — analytical-green-contrast*

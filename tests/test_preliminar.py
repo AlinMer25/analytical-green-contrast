@@ -6,6 +6,7 @@ import pytest
 from src import config as cfg
 from src import metrics as m
 from src import preliminar as pr
+from src import validate as v
 from src.sections import filtrar_periodo
 
 
@@ -45,7 +46,7 @@ def test_el_numero_de_cliente_vacio_no_excluye(sinteticos):
     if cfg.CLIENTE_ID not in df.columns:
         df[cfg.CLIENTE_ID] = None
     df[cfg.CLIENTE_ID] = None
-    assert pr.completas(df).all()
+    assert v.completas(df).all()
 
 
 # ── B2 · A igual día ────────────────────────────────────────────────────

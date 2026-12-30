@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from . import config as cfg
-from .ingest import a_fecha
+from .ingest import COLUMNAS_NUMERICAS, a_fecha
 from . import metrics as m
 
 ALTA, MEDIA, BAJA = "alta", "media", "baja"
@@ -39,6 +39,57 @@ class Hallazgo:
     @property
     def cantidad(self) -> int:
         return len(self.filas)
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Qué venta se cuenta y cuál no
+# ──────────────────────────────────────────────────────────────────────
+# Un solo criterio para el informe y el preliminar (decisión del 30/12/2026):
+# solo dejan afuera a una venta los datos que cambian el resultado. Número y
+# nombre de cliente, ID de orden, categoría, proveedor, etc. NO están acá: si
+# faltan, la venta se cuenta igual y el anexo avisa que hay que completarlos.
+
+# Vacío o cero es lo mismo que "falta": la búsqueda del costo devuelve $0,00
+# cuando no encuentra el producto, y no existe una venta con costo cero.
+MAYORES_QUE_CERO = [cfg.CANTIDAD, cfg.PRECIO_UNITARIO, cfg.MONTO, cfg.MONTO_SIN_IVA,
+                    cfg.COSTO_UNITARIO, cfg.COSTO_TOTAL, cfg.COSTO_SIN_IVA]
+# Acá el cero es un valor válido (por ejemplo, IIBB en Negro); el vacío no.
+NO_VACIAS = [c for c in COLUMNAS_NUMERICAS
+             if c not in MAYORES_QUE_CERO and c not in (cfg.IVA, cfg.CALCULO_IVA)]
+
+
+def datos_faltantes(df: pd.DataFrame) -> pd.Series:
+    """Por venta, qué datos clave le faltan ('Costo Unitario, IVA').
+
+    Texto vacío = la venta está completa y se cuenta. Solo se exigen las
+    columnas que la planilla tiene.
+    """
+    faltas = {"Fecha": a_fecha(df[cfg.FECHA]).isna(),
+              # Sin régimen no se sabe si descontar IVA e IIBB.
+              "Facturación (Blanco o Negro)":
+                  ~df[cfg.REGIMEN].isin([cfg.REGIMEN_BLANCO, cfg.REGIMEN_NEGRO])}
+    if cfg.CALCULO_IVA in df.columns:
+        faltas["IVA"] = ~pd.to_numeric(df[cfg.CALCULO_IVA]).round(3).isin(cfg.FACTORES_IVA_VALIDOS)
+    for c in MAYORES_QUE_CERO:
+        if c in df.columns:
+            faltas[c] = df[c].isna() | (df[c] <= 0)
+    for c in NO_VACIAS:
+        if c in df.columns:
+            faltas[c] = df[c].isna()
+    # Si falta el costo unitario, también faltan los que salen de él: se
+    # nombra solo el origen, que es la única celda que hay que corregir.
+    if cfg.COSTO_UNITARIO in faltas:
+        for derivada in (cfg.COSTO_TOTAL, cfg.COSTO_SIN_IVA):
+            if derivada in faltas:
+                faltas[derivada] = faltas[derivada] & ~faltas[cfg.COSTO_UNITARIO]
+    tabla = pd.DataFrame(faltas, index=df.index).fillna(True).astype(bool)
+    return pd.Series([", ".join(c for c, falta in zip(tabla.columns, fila) if falta)
+                      for fila in tabla.to_numpy()], index=df.index, dtype=object)
+
+
+def completas(df: pd.DataFrame) -> pd.Series:
+    """True para las ventas que se cuentan."""
+    return datos_faltantes(df) == ""
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -148,6 +199,23 @@ def _r16_error_de_formula(d):
     return d[cfg.ERRORES_FORMULA].astype("string").str.len().fillna(0) > 0
 
 
+def _r18_fecha_mal_tipeada(d):
+    """La fecha no se puede leer, es imposible o desentona con sus vecinas.
+
+    Una venta sin fecha válida no cae en ningún mes: desaparece de todos los
+    informes y de este mismo anexo, que se arma por mes. Por eso es la única
+    regla que se corre sobre la planilla entera (ver validar_periodo).
+
+    Apareció el 30/12/2026, con un "1/09/20206" y un "25/10/0206" reales.
+    """
+    return d[cfg.FECHA_MAL].astype("string").str.len().fillna(0) > 0
+
+
+def _r19_no_se_cuenta(d):
+    """Le falta un dato clave: queda fuera de los números (ver datos_faltantes)."""
+    return ~completas(d)
+
+
 def _r14_sin_canal(d):
     c = d[cfg.CANAL].astype("string").str.strip()
     return c.isna() | (c == "")
@@ -197,8 +265,16 @@ REGLAS = [
      "dice qué celda y qué error.", _r16_error_de_formula),
     ("R17", "Costo unitario en cero o vacío", ALTA,
      "Cargar el producto en la hoja Costos (la búsqueda no lo encontró y "
-     "dejó $0,00). Sin costo, la venta suma como ganancia casi todo su monto.",
+     "dejó $0,00). Hasta que tenga costo, la venta no se cuenta.",
      _r17_costo_cero),
+    ("R18", "Fecha mal tipeada", ALTA,
+     "Corregir la fecha en la planilla. Mientras tanto, la venta puede no "
+     "contarse en ningún mes o contarse en el equivocado.",
+     _r18_fecha_mal_tipeada),
+    ("R19", "Venta que no se cuenta por falta de un dato clave", ALTA,
+     "Completar el dato que indica el anexo y volver a generar. Hasta entonces, "
+     "la venta queda fuera de la facturación, la ganancia y el margen.",
+     _r19_no_se_cuenta),
 ]
 
 
@@ -230,6 +306,16 @@ def validar(df: pd.DataFrame, columnas_muestra: list[str] | None = None
     return hallazgos
 
 
+def validar_periodo(del_periodo: pd.DataFrame, todo: pd.DataFrame) -> list[Hallazgo]:
+    """Las reglas sobre el período, y la R18 sobre la planilla entera.
+
+    Una fecha rota no pertenece a ningún mes, así que se avisa en todos los
+    informes hasta que se corrija.
+    """
+    hallazgos = [h for h in validar(del_periodo) if h.id != "R18"]
+    return hallazgos + [h for h in validar(todo) if h.id == "R18"]
+
+
 def filas_a_revisar(df: pd.DataFrame, hallazgos: list[Hallazgo]) -> pd.DataFrame:
     """Una fila por venta con problemas, con lo necesario para encontrarla
     en la planilla y saber qué arreglar.
@@ -241,12 +327,17 @@ def filas_a_revisar(df: pd.DataFrame, hallazgos: list[Hallazgo]) -> pd.DataFrame
     dice qué celda y qué error ("Costo Total: #REF!").
     """
     problemas: dict = {}
+    faltan = datos_faltantes(df)
     orden = {ALTA: 0, MEDIA: 1, BAJA: 2}
     for h in sorted(hallazgos, key=lambda x: orden[x.severidad]):
         for i in h.filas.index:
             texto = f"{h.id} {h.nombre.lower()}"
             if h.id == "R16" and cfg.ERRORES_FORMULA in df.columns:
                 texto = f"R16 {df.at[i, cfg.ERRORES_FORMULA]}"
+            if h.id == "R19":
+                texto = f"R19 no se cuenta, falta: {faltan[i]}"
+            if h.id == "R18":
+                texto = f"R18 fecha {df.at[i, cfg.FECHA_MAL]}".replace("fecha sin", "sin")
             problemas.setdefault(i, []).append(texto)
 
     columnas = {cfg.FILA_PLANILLA: "Fila", cfg.FECHA: "Fecha", cfg.ID_ORDEN: "ID Order",

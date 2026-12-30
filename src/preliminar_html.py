@@ -74,6 +74,10 @@ def _figura(fig: go.Figure) -> str:
 def _b1_cabecera(p: Preliminar) -> str:
     aviso = (f'<div class="aviso">⚠ {_e(p.advertencia_ultimo_dia)}</div>'
              if p.advertencia_ultimo_dia else "")
+    if p.ventas_excluidas:
+        aviso += (f'<div class="aviso">{p.ventas_excluidas} venta(s) por '
+                  f'{pesos(p.monto_excluido)} (con IVA) no se cuentan porque les falta un dato '
+                  'clave. Buscá R19 en el anexo para ver cuál.</div>')
     return f"""
     <div class="kpis">
       <div><b>Día {p.dia_corte} de {p.dias_mes}</b><span>día de corte</span></div>

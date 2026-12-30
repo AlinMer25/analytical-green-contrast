@@ -35,10 +35,17 @@ El análisis cuenta **hasta la última fecha con ventas cargadas** del mes (D).
 
 ## 3. Universo de datos
 
-Decisión del 13/11/2026: **solo cuentan las ventas con todas las columnas numéricas completas**, salvo el número de cliente, que no participa de la contabilidad. Las columnas numéricas son las de `COLUMNAS_NUMERICAS` en `ingest.py`.
+Decisión del 13/11/2026, precisada el 30/12/2026: **solo dejan afuera a una venta los datos que cambian el resultado.** El criterio es uno solo para el preliminar y el informe ejecutivo (`completas()` en `validate.py`).
 
+| Si falta… | ¿Se cuenta? |
+|---|---|
+| Número o nombre de cliente, ID de orden, categoría, proveedor, SKU, plataforma, canal | **Sí.** Se avisa en el anexo si hay una regla para ese dato |
+| Fecha, régimen (Blanco o Negro), cantidad, precio, costo, IVA, comisión, envío, o una celda calculada con ellos | **No.** La regla R19 dice qué falta |
+
+- **Un costo o un precio en $0,00 es un dato que falta**, no un dato cargado: es lo que devuelve la planilla cuando no encuentra el producto. El cero sí vale en envío e IIBB.
+- Un factor de IVA distinto de 1,105 o 1,21 también cuenta como IVA faltante.
 - Las filas incompletas **no entran en las métricas**, pero sí en el bloque de limpieza, que dice cuántas son y cuáles.
-- La cabecera declara: *"N ventas analizadas · M excluidas por datos incompletos"*.
+- La cabecera declara: *"N ventas analizadas · M excluidas por datos incompletos"*, y cuánta facturación (con IVA) representan las excluidas.
 
 ## 4. Bloques
 
@@ -91,7 +98,7 @@ Se muestran **los 3 que más aceleran y los 3 que más frenan** por aporte, y la
 
 ### B5 · Limpieza de datos y anexo de filas a arreglar
 
-- **Resumen por regla:** las reglas R01–R17 corridas sobre **todas** las filas del mes, incluidas las incompletas, con la cantidad de filas de cada una y su severidad.
+- **Resumen por regla:** las reglas R01–R17 y R19 corridas sobre **todas** las filas del mes, incluidas las incompletas, y la R18 (fecha mal tipeada) sobre **toda la planilla**, con la cantidad de filas de cada una y su severidad.
 - **Anexo:** la misma tabla que el informe (fila de la planilla, fecha, ID Order, número de cliente, cliente, producto y qué revisar), pero **con buscador y filtros por regla y severidad**, para ir reparando de a una.
 
 ## 5. Gráficos
@@ -136,12 +143,12 @@ Los que se definieron el 13/11/2026 para el monitor, más uno de avance:
 ## 9. Fuera de alcance
 
 - **Alertas tempranas contra los pisos de margen** y **hipótesis para el cierre**. No se eligieron para esta versión; se pueden sumar después sin cambiar el diseño.
-- **Estacionalidad anual** (que diciembre se comporte distinto de otros meses). Necesita al menos un año completo de historia: con datos desde abril de 2026 no hay un diciembre anterior del que aprender.
+- **Estacionalidad anual** (que diciembre se comporte distinto de otros meses). La planilla tiene un solo diciembre anterior completo (2025), y con un caso no se distingue un patrón de una casualidad. Se retoma cuando haya dos años de historia.
 - **Modelos de pronóstico open source** (por ejemplo, Chronos-Bolt de Hugging Face). Quedan como **F6.2 opcional, después de F7**, para competir en el mismo backtest de §10.
 
 ---
 
-## 10. F6.1 · Proyecciones que aprenden (borrador del 30/12/2026)
+## 10. F6.1 · Proyecciones que aprenden (aprobado e implementado el 30/12/2026)
 
 ### Por qué
 
@@ -168,17 +175,22 @@ Es exactamente el orden de datos del que aprende la curva semanal (§10.3).
 
 ### 10.2 · Registro de proyecciones
 
-Cada corrida del preliminar agrega una fila a `output/proyecciones/registro.csv`, que está en `.gitignore` porque tiene cifras reales:
+Cada corrida del preliminar agrega una fila por método a `output/proyecciones/registro.csv`, que está en `.gitignore` porque tiene cifras reales:
 
 | Columna | Ejemplo |
 |---|---|
 | generado | 2026-12-15 |
 | periodo · dia_corte · canal · metodo | 2026-12 · 15 · ambos · semanal |
 | facturación, ganancia y ventas proyectadas | |
+| margen neto proyectado | |
 | proyección por semana (S1–S4) | |
+| usado | si fue el método elegido |
+
+Si se repite el mismo corte y da lo mismo, no se duplica la fila. Si da distinto (se reparó la planilla), se agrega otra.
 
 Cuando el mes cierra, cada proyección registrada se compara con el resultado real:
 - **En el preliminar del mes siguiente:** la sección "Cómo le fue a las proyecciones de {mes anterior}".
+- **En el preliminar del mismo mes:** los cortes anteriores, para ver cómo se fue moviendo la proyección.
 - **En el informe ejecutivo del mes:** el módulo `mod.proyecciones`, que entra si hay proyecciones registradas de ese mes. Muestra cada proyección, su error y qué semana explicó la diferencia.
 
 ### 10.3 · Curva semanal
@@ -198,7 +210,9 @@ Para cada mes cerrado de la historia, el motor calcula **qué parte del total de
 
 - Para cada mes cerrado y para cada corte (días 7, 14, 21 y 28), el motor proyecta **usando solo los meses anteriores a ese mes**, sin mirar el futuro, y compara contra el cierre real.
 - Lo hace con los dos métodos: lineal y curva semanal.
-- El resultado es el **error promedio de cada método, por corte**, y se muestra en el preliminar como "Precisión histórica".
+- El resultado es el **error promedio de cada método, por corte**, y se muestra en el preliminar como "Precisión histórica". Se promedia sin signo: pasarse 10% un mes y quedarse corto 10% al otro es un error de 10%, no de 0%.
+- El margen se mide en puntos porcentuales (pp), porque ya es un porcentaje.
+- **De la historia:** cada mes se aprende de la planilla, no de los informes generados. Empieza en `HISTORIA_DESDE` (`config.py`), hoy **enero de 2026**.
 
 ### 10.5 · Qué método se usa
 
@@ -212,11 +226,24 @@ Para cada mes cerrado de la historia, el motor calcula **qué parte del total de
 | P7 | El registro de proyecciones solo se agrega: nunca se edita ni se borra una proyección ya hecha. |
 | P8 | Con menos de 2 meses cerrados de historia, la curva semanal no se usa y se avisa por qué. |
 
-### 10.7 · Decisiones para aprobar
+### 10.7 · Decisiones aprobadas (30/12/2026)
 
-| # | Pregunta | Propuesta |
-|---|---|---|
-| B1 | ¿La S4 va del 22 a fin de mes, o se suma una S5 con los días 29 a 31? | **S4 del 22 a fin de mes**, igual que el informe. Una S5 de 0 a 3 días daría un perfil inestable. |
-| B2 | ¿El perfil usa todos los meses cerrados o los últimos N? | **Todos los meses cerrados.** Hoy hay ocho; cuando haya más de 12, se pasa a los últimos 12. |
-| B3 | ¿El backtest mide facturación, ganancia y ventas? | **Sí, las tres**, y el método se elige por **facturación**. |
-| B4 | ¿El gráfico semanal del informe va en Indicadores clave o en `mod.evolucion`? | **En Indicadores clave**, siempre. `mod.evolucion` sigue apareciendo solo cuando el mes no fue parejo. |
+| # | Decisión |
+|---|---|
+| B1 | La **S4 va del 22 a fin de mes**. No hay S5. |
+| B2 | El perfil usa **todos los meses cerrados desde enero de 2026**. Cuando haya más de 12, usa los últimos 12. El mes en curso es el que se proyecta; entra a la historia recién cuando cierra (P6). |
+| B3 | El backtest mide **facturación, ganancia y ventas**, y además la **variación de margen** en pp. El método se elige por facturación. |
+| B4 | El gráfico semanal del informe va en **Indicadores clave, siempre**. |
+
+### 10.8 · Primer resultado del backtest
+
+Con los meses de enero a septiembre de 2026 (se pueden probar 7, de marzo a septiembre: los dos primeros solo sirven para aprender). Error promedio en facturación:
+
+| Corte | Lineal | Semanal | Gana |
+|---|---|---|---|
+| Día 7 | 22,2% | 26,7% | lineal |
+| Día 14 | 26,2% | 29,3% | lineal |
+| Día 21 | 16,8% | 14,4% | semanal |
+| Día 28 | 4,2% | 4,0% | empate |
+
+**Lectura:** la curva semanal todavía no le gana a la lineal a mitad de mes, porque los meses no se parecen entre sí: la S1 pesó entre 7% y 47% del total. Las diferencias son chicas y hay pocos meses, así que el ganador puede cambiar. Por eso la elección es automática y se recalcula en cada corrida. **A mitad de mes, la proyección orienta; no alcanza para comprometer un número.**

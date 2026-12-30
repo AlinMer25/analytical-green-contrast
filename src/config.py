@@ -96,6 +96,7 @@ MARGEN_NETO = "Margen Neto de Venta"
 # de fórmula encontrados en cada fila, p. ej. "Monto por Venta: #REF!".
 # Lleva guion bajo adelante para distinguirla de las columnas originales.
 ERRORES_FORMULA = "_errores_formula"
+FECHA_MAL = "_fecha_mal"            # qué tiene de malo la fecha (vacío = está bien)
 FILA_PLANILLA = "_fila_planilla"    # número de fila en la planilla (para buscarla)
 
 # Columnas sin las cuales el motor no puede calcular nada.
@@ -164,6 +165,8 @@ UMBRAL_DIA_INCOMPLETO = 0.5   # el último día con menos de la mitad del
 # Reglas de validación — docs/03, hoja "Validaciones"
 # ──────────────────────────────────────────────────────────────────────
 
+ANIO_MINIMO = 2020             # una venta anterior es un año mal tipeado (R18)
+DIAS_LEJOS_DE_VECINAS = 60     # distancia máxima a las fechas de las filas vecinas (R18)
 MARGEN_NETO_MIN = -0.20   # -20%
 MARGEN_NETO_MAX = 0.45    # +45%
 MARGEN_BRUTO_MAX = 0.45

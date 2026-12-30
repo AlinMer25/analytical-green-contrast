@@ -42,6 +42,7 @@ class Preliminar:
     dias_mes: int
     ventas_analizadas: int
     ventas_excluidas: int
+    monto_excluido: float            # con IVA: lo que no se está contando
     advertencia_ultimo_dia: str | None
     igual_dia: pd.DataFrame          # B2: métrica · actual · anterior · variación
     proyeccion: pd.DataFrame         # B3: proyección y ritmos necesarios
@@ -51,7 +52,7 @@ class Preliminar:
     por_mes: dict = field(default_factory=dict)            # días de cada mes, para el registro
     cierre_anterior: pd.DataFrame = field(default_factory=pd.DataFrame)
     previas: pd.DataFrame = field(default_factory=pd.DataFrame)  # otras del mismo mes
-    hallazgos: list = field(default_factory=list)          # B5: reglas R01-R17
+    hallazgos: list = field(default_factory=list)          # B5: reglas R01-R19
     revisar: pd.DataFrame = field(default_factory=pd.DataFrame)  # B5: anexo
     actual: pd.DataFrame = field(default_factory=pd.DataFrame)   # tramo actual, calculado
 
@@ -64,18 +65,6 @@ class Preliminar:
 # ──────────────────────────────────────────────────────────────────────
 # Piezas
 # ──────────────────────────────────────────────────────────────────────
-
-def completas(df: pd.DataFrame) -> pd.Series:
-    """True para las ventas con TODAS las columnas numéricas cargadas.
-
-    Decisión del 13/11/2026: el número de cliente no cuenta, porque no
-    participa de la contabilidad (y no está en COLUMNAS_NUMERICAS).
-    Solo se exigen las columnas que la planilla tiene: una columna opcional
-    que no existe no puede dejar afuera todas las ventas.
-    """
-    columnas = [c for c in COLUMNAS_NUMERICAS if c in df.columns]
-    return df[columnas].notna().all(axis=1)
-
 
 def tramo(df: pd.DataFrame, periodo: str, hasta: int) -> pd.DataFrame:
     """Ventas del mes `periodo` entre el día 1 y el día `hasta` inclusive."""
@@ -257,11 +246,11 @@ def analizar(df: pd.DataFrame, periodo: str | None = None,
     # B5 corre sobre TODAS las filas del tramo: las incompletas son justamente
     # las que hay que reparar.
     tramo_todo = tramo(df, periodo, dia)
-    hallazgos = val.validar(tramo_todo)
-    revisar = val.filas_a_revisar(tramo_todo, hallazgos)
+    hallazgos = val.validar_periodo(tramo_todo, df)
+    revisar = val.filas_a_revisar(df, hallazgos)
 
     # Las métricas, solo con ventas completas (de los dos meses).
-    ok = df[completas(df)]
+    ok = df[val.completas(df)]
     actual = m.calcular(tramo(ok, periodo, dia))
     previo = m.calcular(tramo(ok, anterior, min(dia, dias_mes_ant)))
     mes_anterior_entero = m.calcular(filtrar_periodo(ok, anterior))
@@ -280,6 +269,7 @@ def analizar(df: pd.DataFrame, periodo: str | None = None,
         periodo=periodo, anterior=anterior, dia_corte=dia, dias_mes=dias_mes,
         ventas_analizadas=len(actual),
         ventas_excluidas=len(tramo_todo) - len(actual),
+        monto_excluido=float(tramo_todo.loc[~val.completas(tramo_todo), cfg.MONTO].sum()),
         advertencia_ultimo_dia=None if hasta else advertir_ultimo_dia(mes, dia),
         igual_dia=comparar_igual_dia(r, r_ant),
         proyeccion=proyectar(r, r_mes_ant, dia, dias_mes, aprendido.elegida),
