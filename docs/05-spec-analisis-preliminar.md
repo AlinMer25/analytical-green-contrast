@@ -1,6 +1,6 @@
 # 05 · Spec del análisis preliminar del mes (F6)
 
-**Versión 1.0 · aprobada el 13/12/2026**
+**Versión 1.1 · F6.1 en borrador (30/12/2026) · v1.0 aprobada el 13/12/2026**
 
 ## 1. Para qué
 
@@ -136,4 +136,87 @@ Los que se definieron el 13/11/2026 para el monitor, más uno de avance:
 ## 9. Fuera de alcance
 
 - **Alertas tempranas contra los pisos de margen** y **hipótesis para el cierre**. No se eligieron para esta versión; se pueden sumar después sin cambiar el diseño.
-- **Proyección con estacionalidad** (curva intramensual del mes anterior). La lineal es más simple de explicar, y la estacionalidad puede ser una versión 2.
+- **Estacionalidad anual** (que diciembre se comporte distinto de otros meses). Necesita al menos un año completo de historia: con datos desde abril de 2026 no hay un diciembre anterior del que aprender.
+- **Modelos de pronóstico open source** (por ejemplo, Chronos-Bolt de Hugging Face). Quedan como **F6.2 opcional, después de F7**, para competir en el mismo backtest de §10.
+
+---
+
+## 10. F6.1 · Proyecciones que aprenden (borrador del 30/12/2026)
+
+### Por qué
+
+En diciembre, con el corte al día 15, la proyección lineal quedó por debajo de lo que el mes ya había vendido el día 29. Es lo que hace la lineal cuando la segunda mitad del mes vende más que la primera. La proyección tiene que aprender de los meses anteriores y medir cuánto se equivoca. **Sin IA: con los datos propios del canal y un método que se puede verificar.**
+
+### Las semanas del mes
+
+Todo F6.1 usa las mismas semanas que `mod.evolucion` del informe: **se cuentan desde el día 1 del mes, no de lunes a lunes.**
+
+| Semana | Días |
+|---|---|
+| S1 | 1 a 7 |
+| S2 | 8 a 14 |
+| S3 | 15 a 21 |
+| S4 | 22 a fin de mes (7 a 10 días, según el mes) |
+
+### 10.1 · Gráfico semanal
+
+En el preliminar y en el informe ejecutivo, un **gráfico de barras con un par por semana: facturación y ganancia neta**.
+- En el **informe**: las cuatro semanas del mes cerrado.
+- En el **preliminar**: las semanas que ya pasaron en color pleno, la semana en curso con lo cargado hasta el día de corte, y las que faltan **proyectadas** en color claro.
+
+Es exactamente el orden de datos del que aprende la curva semanal (§10.3).
+
+### 10.2 · Registro de proyecciones
+
+Cada corrida del preliminar agrega una fila a `output/proyecciones/registro.csv`, que está en `.gitignore` porque tiene cifras reales:
+
+| Columna | Ejemplo |
+|---|---|
+| generado | 2026-12-15 |
+| periodo · dia_corte · canal · metodo | 2026-12 · 15 · ambos · semanal |
+| facturación, ganancia y ventas proyectadas | |
+| proyección por semana (S1–S4) | |
+
+Cuando el mes cierra, cada proyección registrada se compara con el resultado real:
+- **En el preliminar del mes siguiente:** la sección "Cómo le fue a las proyecciones de {mes anterior}".
+- **En el informe ejecutivo del mes:** el módulo `mod.proyecciones`, que entra si hay proyecciones registradas de ese mes. Muestra cada proyección, su error y qué semana explicó la diferencia.
+
+### 10.3 · Curva semanal
+
+Para cada mes cerrado de la historia, el motor calcula **qué parte del total del mes se vendió en cada semana**, para facturación, ganancia neta y ventas. El **perfil del canal** es el promedio de esas partes.
+
+**Proyección con la curva:**
+1. Parte esperada al día de corte = las semanas completas del perfil + la fracción de días de la semana en curso.
+2. Proyección = acumulado ÷ parte esperada.
+3. Proyección por semana = proyección total × la parte de cada semana en el perfil.
+
+**Ejemplo:** si históricamente el 45% de la facturación del mes ocurre antes del día 15, y al día 15 van $200 M, la curva proyecta $200 M ÷ 0,45 = $444 M. La lineal proyecta $200 M ÷ 15 × 31 = $413 M.
+
+### 10.4 · Backtest
+
+"Si hubiera proyectado así en el pasado, ¿cuánto me habría equivocado?"
+
+- Para cada mes cerrado y para cada corte (días 7, 14, 21 y 28), el motor proyecta **usando solo los meses anteriores a ese mes**, sin mirar el futuro, y compara contra el cierre real.
+- Lo hace con los dos métodos: lineal y curva semanal.
+- El resultado es el **error promedio de cada método, por corte**, y se muestra en el preliminar como "Precisión histórica".
+
+### 10.5 · Qué método se usa
+
+`--metodo auto` (por defecto) usa el método con menor error en el backtest para el corte más cercano al día de corte actual. También se puede forzar con `lineal` o `semanal`. La página dice siempre **qué método se usó, por qué, y su error histórico**. El invariante P4 se mantiene: la proyección es una estimación.
+
+### 10.6 · Invariantes nuevos
+
+| # | Regla |
+|---|---|
+| P6 | El backtest nunca usa datos del mes que está proyectando, ni de meses posteriores. |
+| P7 | El registro de proyecciones solo se agrega: nunca se edita ni se borra una proyección ya hecha. |
+| P8 | Con menos de 2 meses cerrados de historia, la curva semanal no se usa y se avisa por qué. |
+
+### 10.7 · Decisiones para aprobar
+
+| # | Pregunta | Propuesta |
+|---|---|---|
+| B1 | ¿La S4 va del 22 a fin de mes, o se suma una S5 con los días 29 a 31? | **S4 del 22 a fin de mes**, igual que el informe. Una S5 de 0 a 3 días daría un perfil inestable. |
+| B2 | ¿El perfil usa todos los meses cerrados o los últimos N? | **Todos los meses cerrados.** Hoy hay ocho; cuando haya más de 12, se pasa a los últimos 12. |
+| B3 | ¿El backtest mide facturación, ganancia y ventas? | **Sí, las tres**, y el método se elige por **facturación**. |
+| B4 | ¿El gráfico semanal del informe va en Indicadores clave o en `mod.evolucion`? | **En Indicadores clave**, siempre. `mod.evolucion` sigue apareciendo solo cuando el mes no fue parejo. |

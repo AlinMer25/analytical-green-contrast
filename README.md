@@ -101,7 +101,9 @@ Durante el mes, antes del cierre, para ver la tendencia y reparar datos con tiem
 python -m src.preliminar --archivo data/raw/ventas.xlsx
 ```
 
-Genera una página HTML interactiva en `output/`: avance del mes, comparación a igual día contra el mes anterior, proyección lineal al cierre con el ritmo necesario para igualar o superar, qué plataformas, categorías y proveedores aceleran o frenan, y el anexo de filas a reparar con buscador. Toma por defecto la última fecha con ventas cargadas; `--hasta DD` fuerza otro día. Es de uso interno. Ver el [spec](docs/05-spec-analisis-preliminar.md).
+Genera una página HTML interactiva en `output/`: avance del mes, comparación a igual día contra el mes anterior, proyección al cierre con el ritmo necesario para igualar o superar, facturación y ganancia por semana, qué plataformas, categorías y proveedores aceleran o frenan, y el anexo de filas a reparar con buscador. Toma por defecto la última fecha con ventas cargadas; `--hasta DD` fuerza otro día.
+
+La proyección compite entre dos métodos (ritmo lineal y curva semanal aprendida de los meses cerrados). Un backtest mide cuánto se equivocó cada uno y se usa el mejor; `--metodo` permite forzarlo. Cada proyección queda registrada y se compara con el cierre real. Es de uso interno. Ver el [spec](docs/05-spec-analisis-preliminar.md).
 
 ### Recomendaciones con seguimiento
 
@@ -155,17 +157,19 @@ src/
   charts.py        gráficos (en memoria, sin archivos intermedios)
   report.py        informe .docx y línea de comandos
   qa.py            Resumen y QA, derivado del informe
+  semanas.py       las cuatro semanas del mes: un solo criterio para todo
+  proyeccion.py    proyecciones que aprenden: métodos, backtest y registro
   preliminar.py    análisis preliminar del mes: cálculos y línea de comandos
   preliminar_html.py  la página HTML interactiva del preliminar
   publico.py       modo público y verificación final
   anonymize.py     índices y pseudónimos
   sample_data.py   2.295 ventas sintéticas con semilla fija
-tests/             209 tests con pytest
+tests/             230 tests con pytest
 docs/              inventario, spec del modelo, política de datos, apuntes de método
 ```
 
 ```bash
-python -m pytest      # 209 passed
+python -m pytest      # 230 passed
 ```
 
 ### Documentación
@@ -190,7 +194,7 @@ python -m pytest      # 209 passed
 | F3 · Anonimización y datos sintéticos | ✔ |
 | F4 · Generación del informe y del resumen | ✔ |
 | F5 · Documentación y defensa | ✔ |
-| F6 · Análisis preliminar del mes, con proyección al cierre | en curso |
+| F6 · Análisis preliminar del mes, con proyecciones que aprenden | ✔ |
 | F7 · Mapeo configurable de columnas | pendiente |
 
 ## Autor

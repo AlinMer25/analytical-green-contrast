@@ -19,8 +19,10 @@ import pandas as pd
 
 from . import config as cfg
 from . import metrics as m
+from . import proyeccion as pry
 from . import validate as val
 from .ingest import COLUMNAS_NUMERICAS, a_fecha
+from .semanas import limites
 from .sections import UMBRAL_RELEVANCIA, filtrar_periodo, periodo_anterior
 
 # Las tres dimensiones del bloque "qué acelera y qué frena".
@@ -45,6 +47,10 @@ class Preliminar:
     proyeccion: pd.DataFrame         # B3: proyección y ritmos necesarios
     movimientos: pd.DataFrame        # B4: aporte de cada plataforma/categoría/proveedor
     diario: pd.DataFrame             # para el gráfico de acumulado diario
+    aprendido: pry.Resultado         # F6.1: método, perfil semanal y backtest
+    por_mes: dict = field(default_factory=dict)            # días de cada mes, para el registro
+    cierre_anterior: pd.DataFrame = field(default_factory=pd.DataFrame)
+    previas: pd.DataFrame = field(default_factory=pd.DataFrame)  # otras del mismo mes
     hallazgos: list = field(default_factory=list)          # B5: reglas R01-R17
     revisar: pd.DataFrame = field(default_factory=pd.DataFrame)  # B5: anexo
     actual: pd.DataFrame = field(default_factory=pd.DataFrame)   # tramo actual, calculado
@@ -123,12 +129,11 @@ def comparar_igual_dia(r: dict, r_ant: dict) -> pd.DataFrame:
     return pd.DataFrame(filas)
 
 
-def proyectar(r: dict, r_mes_anterior: dict, dia: int, dias_mes: int) -> pd.DataFrame:
-    """B3: proyección lineal al cierre y ritmo diario necesario.
+def proyectar(r: dict, r_mes_anterior: dict, dia: int, dias_mes: int,
+              proy: pry.Proyeccion) -> pd.DataFrame:
+    """B3: proyección al cierre y ritmo diario necesario.
 
-    Supuesto declarado (decisión del 13/11/2026): el resto del mes sigue al
-    ritmo promedio de los días 1 a D. Es la estimación más simple de explicar,
-    no la más precisa: el spec lo dice y la página también.
+    La cuenta de la proyección está en proyeccion.py; acá se arma la tabla.
     """
     restantes = dias_mes - dia
     meta = 1 + cfg.META_SUPERAR_PCT / 100
@@ -136,8 +141,8 @@ def proyectar(r: dict, r_mes_anterior: dict, dia: int, dias_mes: int) -> pd.Data
     for clave, nombre in (("facturacion", "Facturación"), ("ganancia_neta", "Ganancia neta"),
                           ("operaciones", "Ventas")):
         acumulado = r[clave]
-        ritmo = acumulado / dia
         total_anterior = r_mes_anterior[clave]
+        proyectado = float(proy.total[clave])
 
         def necesario(objetivo: float) -> float | None:
             if restantes == 0:
@@ -147,12 +152,19 @@ def proyectar(r: dict, r_mes_anterior: dict, dia: int, dias_mes: int) -> pd.Data
         filas.append({
             "metrica": nombre,
             "acumulado": acumulado,
-            "proyeccion": ritmo * dias_mes,
+            "proyeccion": proyectado,
             "mes_anterior": total_anterior,
-            "ritmo_actual": ritmo,
+            "variacion": variacion(proyectado, total_anterior),
+            "ritmo_actual": acumulado / dia,
             "ritmo_igualar": necesario(total_anterior),
             "ritmo_superar": necesario(total_anterior * meta),
         })
+    # El margen no tiene ritmo diario: sale de dividir las dos proyecciones.
+    filas.append({
+        "metrica": "Margen neto", "acumulado": r["margen_neto"], "proyeccion": proy.margen,
+        "mes_anterior": r_mes_anterior["margen_neto"],
+        "variacion": proy.margen - r_mes_anterior["margen_neto"],
+        "ritmo_actual": None, "ritmo_igualar": None, "ritmo_superar": None})
     return pd.DataFrame(filas)
 
 
@@ -189,9 +201,9 @@ def movimientos(actual: pd.DataFrame, anterior: pd.DataFrame) -> pd.DataFrame:
 
 
 def acumulado_diario(actual: pd.DataFrame, anterior: pd.DataFrame,
-                     dia: int, dias_mes: int) -> pd.DataFrame:
+                     dia: int, dias_mes: int, proy: pry.Proyeccion) -> pd.DataFrame:
     """Facturación acumulada día por día, del mes en curso y del anterior,
-    más la proyección lineal hasta fin de mes. Alimenta el gráfico principal."""
+    más la proyección hasta fin de mes. Alimenta el gráfico principal."""
     def por_dia(df: pd.DataFrame, hasta: int) -> pd.Series:
         if df.empty:
             return pd.Series(0.0, index=range(1, hasta + 1))
@@ -203,11 +215,17 @@ def acumulado_diario(actual: pd.DataFrame, anterior: pd.DataFrame,
     ant = por_dia(anterior, int(a_fecha(anterior[cfg.FECHA]).dt.day.max())
                   if not anterior.empty else dias_mes)
     act = por_dia(actual, dia)
-    ritmo = act.iloc[-1] / dia if dia else 0.0
+    # Lo que falta de cada semana, repartido parejo entre los días que le quedan.
+    proyectado, acumulado = {dia: float(act.iloc[-1])}, float(act.iloc[-1])
+    for (desde, hasta), monto in zip(limites(dias_mes), proy.falta["facturacion"]):
+        faltan = range(max(desde, dia + 1), hasta + 1)
+        for d in faltan:
+            acumulado += float(monto) / len(faltan)
+            proyectado[d] = acumulado
     t = pd.DataFrame({"dia": range(1, dias_mes + 1)})
     t["actual"] = t["dia"].map(act)
     t["anterior"] = t["dia"].map(ant)
-    t["proyeccion"] = [ritmo * x if x >= dia else None for x in t["dia"]]
+    t["proyeccion"] = t["dia"].map(proyectado)
     return t
 
 
@@ -216,14 +234,15 @@ def acumulado_diario(actual: pd.DataFrame, anterior: pd.DataFrame,
 # ──────────────────────────────────────────────────────────────────────
 
 def analizar(df: pd.DataFrame, periodo: str | None = None,
-             hasta: int | None = None) -> Preliminar:
+             hasta: int | None = None, metodo: str = "auto") -> Preliminar:
     """Arma el análisis preliminar completo.
 
     periodo: 'AAAA-MM'. Por defecto, el mes de la última venta cargada.
     hasta:   día de corte. Por defecto, la última fecha con ventas del mes.
+    metodo:  'auto' (el que ganó el backtest), 'lineal' o 'semanal'.
     """
     if periodo is None:
-        periodo = a_fecha(df[cfg.FECHA]).max().strftime("%Y-%m")
+        periodo = str(a_fecha(df[cfg.FECHA]).max().strftime("%Y-%m"))
     mes = filtrar_periodo(df, periodo)
     if mes.empty:
         raise ValueError(f"No hay ventas cargadas en {periodo}.")
@@ -253,15 +272,20 @@ def analizar(df: pd.DataFrame, periodo: str | None = None,
     r_ant = m.resumen(previo) if not previo.empty else vacio
     r_mes_ant = m.resumen(mes_anterior_entero) if not mes_anterior_entero.empty else vacio
 
+    por_mes = pry.diario_por_mes(ok)
+    aprendido = pry.proyectar_mes(por_mes, periodo, dia, metodo)
+
     return Preliminar(
+        aprendido=aprendido, por_mes=por_mes,
         periodo=periodo, anterior=anterior, dia_corte=dia, dias_mes=dias_mes,
         ventas_analizadas=len(actual),
         ventas_excluidas=len(tramo_todo) - len(actual),
         advertencia_ultimo_dia=None if hasta else advertir_ultimo_dia(mes, dia),
         igual_dia=comparar_igual_dia(r, r_ant),
-        proyeccion=proyectar(r, r_mes_ant, dia, dias_mes),
+        proyeccion=proyectar(r, r_mes_ant, dia, dias_mes, aprendido.elegida),
         movimientos=movimientos(actual, previo),
-        diario=acumulado_diario(actual, mes_anterior_entero, dia, dias_mes),
+        diario=acumulado_diario(actual, mes_anterior_entero, dia, dias_mes,
+                                aprendido.elegida),
         hallazgos=hallazgos, revisar=revisar, actual=actual,
     )
 
@@ -271,7 +295,7 @@ def analizar(df: pd.DataFrame, periodo: str | None = None,
 # ──────────────────────────────────────────────────────────────────────
 
 def generar(archivo, periodo: str | None = None, canal: str = "ambos",
-            hasta: int | None = None, salida=None):
+            hasta: int | None = None, salida=None, metodo: str = "auto"):
     """De la planilla a la página HTML.
 
     Con canal='ambos' arma tres paneles (todo el canal, Canal Verde y Stock
@@ -284,19 +308,37 @@ def generar(archivo, periodo: str | None = None, canal: str = "ambos",
     from .preliminar_html import escribir   # import local: el HTML importa este módulo
 
     df = cargar_ventas(archivo)
-    todo = analizar(filtrar_canal(df, canal), periodo, hasta)
+    todo = analizar(filtrar_canal(df, canal), periodo, hasta, metodo)
     analisis = {canal: todo}
     if canal == "ambos":
         for sub in ("canal_verde", "stock_verde"):
+            del_sub = filtrar_canal(df, sub)
+            if filtrar_periodo(del_sub, todo.periodo).empty:
+                continue                   # no vendió en el mes: sin pestaña
             try:
-                analisis[sub] = analizar(filtrar_canal(df, sub), todo.periodo, todo.dia_corte)
+                analisis[sub] = analizar(del_sub, todo.periodo, todo.dia_corte, metodo)
             except ValueError:
-                pass                       # ese sub-canal no vendió en el mes: sin pestaña
+                # Sin historia propia para el método pedido: usa el automático.
+                analisis[sub] = analizar(del_sub, todo.periodo, todo.dia_corte)
 
     nombre = f"Preliminar_{todo.periodo}_d{todo.dia_corte:02d}"
     nombre += "" if canal == "ambos" else f"_{canal}"
     salida = Path(salida) if salida else cfg.DIR_SALIDA / f"{nombre}.html"
-    return escribir(analisis, salida), todo
+
+    # El registro vive al lado de la página. Primero se lee (para comparar) y
+    # se agrega al final, cuando la página ya se escribió bien.
+    ruta_registro = salida.parent / "proyecciones" / "registro.csv"
+    registro = pry.leer_registro(ruta_registro)
+    for clave, p in analisis.items():
+        if p.anterior in p.por_mes:
+            p.cierre_anterior = pry.comparar_con_cierre(
+                registro, p.por_mes[p.anterior], p.anterior, clave)
+        p.previas = registro[(registro["periodo"] == p.periodo) & (registro["canal"] == clave)
+                             & (registro["dia_corte"] < p.dia_corte)]
+    ruta = escribir(analisis, salida)
+    for clave, p in analisis.items():
+        pry.registrar(ruta_registro, p.aprendido, p.periodo, p.dia_corte, clave)
+    return ruta, todo
 
 
 def main() -> None:
@@ -308,16 +350,20 @@ def main() -> None:
     p.add_argument("--canal", default="ambos", choices=["ambos", "canal_verde", "stock_verde"])
     p.add_argument("--hasta", type=int,
                    help="Día de corte. Por defecto, la última fecha con ventas del mes")
+    p.add_argument("--metodo", default="auto", choices=["auto", *pry.METODOS],
+                   help="Método de proyección. auto = el que ganó el backtest")
     a = p.parse_args()
 
     try:
-        ruta, todo = generar(a.archivo, a.mes, a.canal, a.hasta)
+        ruta, todo = generar(a.archivo, a.mes, a.canal, a.hasta, metodo=a.metodo)
     except PermissionError as e:
         raise SystemExit(f"No se pudo guardar {e.filename}. ¿Está abierto en el navegador "
                          "o en otro programa? Cerralo y volvé a correr el comando.")
     except ValueError as e:
         raise SystemExit(str(e))
     print(f"Análisis preliminar generado: {ruta}")
+    e = todo.aprendido.elegida
+    print(f"Proyección: método {e.metodo} ({e.motivo})")
     if todo.advertencia_ultimo_dia:
         print(f"Atención: {todo.advertencia_ultimo_dia}")
 

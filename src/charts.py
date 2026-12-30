@@ -93,6 +93,34 @@ def evolucion(serie: pd.DataFrame) -> bytes:
 
 
 # ──────────────────────────────────────────────────────────────────────
+# 1b. Semana por semana: facturación y ganancia neta (F6.1)
+# ──────────────────────────────────────────────────────────────────────
+
+def semanal(t: pd.DataFrame) -> bytes:
+    """t: salida de semanas.semanas(). Un par de barras por semana."""
+    fig, ax = plt.subplots(figsize=(7, 3))
+    x, ancho = range(len(t)), 0.38
+    for corrimiento, columna, color, nombre in (
+            (-ancho / 2, "facturacion", VERDE_CLARO, "Facturación"),
+            (ancho / 2, "ganancia_neta", VERDE, "Ganancia neta")):
+        barras = ax.bar([i + corrimiento for i in x], t[columna], width=ancho,
+                        color=color, label=nombre)
+        ax.bar_label(barras, labels=[_millones(v) for v in t[columna]],
+                     fontsize=7, color=GRIS, padding=2)
+    ax.set_xticks(list(x), list(t["semana"]))
+    ax.yaxis.set_major_formatter(_millones)
+    _estilo(ax)
+    ax.grid(axis="x", visible=False)
+    ax.grid(axis="y", color="#E5E5E5", linewidth=0.6)
+    ax.margins(y=0.15)
+    ax.legend(fontsize=7, frameon=False, ncols=2, loc="upper center",
+              bbox_to_anchor=(0.5, -0.1))
+    ax.set_title("Facturación y ganancia neta por semana del mes", fontsize=10,
+                 color=GRIS, loc="left")
+    return _a_png(fig)
+
+
+# ──────────────────────────────────────────────────────────────────────
 # 2. Margen neto por dimensión, con línea del promedio ponderado
 # ──────────────────────────────────────────────────────────────────────
 

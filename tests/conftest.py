@@ -108,6 +108,14 @@ def planilla_xlsx(tmp_path, ventas_mixtas):
     return ruta
 
 
+@pytest.fixture(scope="session")
+def sinteticos():
+    """Las ventas sintéticas completas. scope="session": se generan una sola
+    vez para toda la suite; si un test las modifica, trabaja sobre una copia."""
+    from src import sample_data as sd
+    return sd.generar()
+
+
 @pytest.fixture(autouse=True)
 def snapshots_aislados(tmp_path, monkeypatch):
     """autouse=True: corre sola en TODOS los tests, sin pedirla.
@@ -124,3 +132,5 @@ def snapshots_aislados(tmp_path, monkeypatch):
     # Y con el mapa de pseudónimos: es la llave que revierte la anonimización.
     from src import anonymize as an
     monkeypatch.setattr(an, "RUTA_PSEUDONIMOS", tmp_path / "pseudonimos.json")
+    # Y con el registro de proyecciones.
+    monkeypatch.setattr(cfg, "DIR_PROYECCIONES", tmp_path / "proyecciones")

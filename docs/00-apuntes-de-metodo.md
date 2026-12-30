@@ -407,4 +407,59 @@ de separadores se comía el punto de la unidad.
 
 ---
 
-*Marcos Olmedo Wasmuth — executive-report-engine*
+## 8. Proyectar sin engañarse
+
+### 8.1 Backtest: probar el método en el pasado antes de creerle
+
+**Qué.** Volver a un mes ya cerrado, tapar el final, proyectarlo, y comparar
+contra lo que pasó. Repetido para cada mes, da el error promedio del método.
+
+**Por qué.** La curva semanal *parecía* mejor que la regla de tres. Medida, a
+mitad de mes se equivoca un poco más; recién gana desde el día 21. Sin
+backtest, habría quedado puesta por intuición.
+
+**Cómo se traslada.** Ante cualquier regla de decisión nueva (precios, stock,
+presupuesto de publicidad): ¿qué habría pasado si la aplicaba los últimos
+seis meses?
+
+### 8.2 No espiar el futuro
+
+**Qué.** Para proyectar marzo, el backtest solo conoce enero y febrero.
+
+**Por qué.** Si el perfil incluyera marzo, estaría copiando la respuesta: el
+error saldría bajísimo y no serviría para los meses que vienen. En ciencia de
+datos se llama *data leakage*. Hay un test que cambia un mes posterior y
+exige que el error de los anteriores no se mueva.
+
+**Cómo se traslada.** Preguntar siempre: "¿este dato lo tenía el día que
+había que decidir?".
+
+### 8.3 Los errores se promedian sin signo
+
+**Qué.** Pasarse 10% un mes y quedarse corto 10% al otro promedia 10%, no 0%.
+
+**Por qué.** Con signo, dos errores grandes se tapan entre sí y el método
+parece perfecto.
+
+### 8.4 Un registro que solo se agrega
+
+**Qué.** Cada proyección se escribe al final de un .csv (`mode="a"`, de
+*append*) y nunca se edita.
+
+**Por qué.** Si se pudiera corregir después, nadie sabría qué se dijo en su
+momento. Lo que vale del registro es que no se puede acomodar.
+
+**Cómo se traslada.** Decisiones, precios históricos, cambios de comisión: se
+agrega una línea nueva, no se pisa la vieja.
+
+### 8.5 Mirar la fuente, no el resumen
+
+**Qué.** El plan decía "hay ocho meses de historia" porque los informes
+empezaban en abril. La planilla tenía enero, febrero y marzo completos.
+
+**Por qué.** Un informe muestra lo que alguien decidió mostrar. Para saber
+qué datos hay, se cuenta en la fuente.
+
+---
+
+*Marcos Olmedo Wasmuth — analytical-green-contrast*

@@ -15,7 +15,9 @@ import pandas as pd
 from . import config as cfg
 from .ingest import a_fecha
 from . import metrics as m
+from . import proyeccion as pry
 from . import snapshot as snap
+from .semanas import semanas
 from .sections import (Seccion, fila, filtrar_periodo, periodo_anterior, pesos,
                        porcentaje, pp)
 
@@ -189,37 +191,8 @@ def mod_logistica(df: pd.DataFrame, periodo: str,
 # mod.evolucion — evolución dentro del período
 # ──────────────────────────────────────────────────────────────────────
 
-# Semanas fijas del mes: 1-7, 8-14, 15-21 y 22 a fin de mes. La última tiene
-# entre 7 y 10 días, por eso se compara la facturación POR DÍA y no el total:
-# si no, la semana 4 "ganaría" siempre por tener más días.
-CORTES_SEMANA = [(1, 7), (8, 14), (15, 21), (22, 31)]
-
-
-def semanas(df: pd.DataFrame, periodo: str) -> pd.DataFrame:
-    """Resumen por semana del mes, con facturación diaria promedio."""
-    actual = filtrar_periodo(df, periodo)
-    if m.C_GANANCIA_NETA not in actual.columns:
-        actual = m.calcular(actual)
-    dia = a_fecha(actual[cfg.FECHA]).dt.day
-    dias_del_mes = pd.Period(periodo, freq="M").days_in_month
-
-    filas = []
-    for n, (desde, hasta) in enumerate(CORTES_SEMANA, start=1):
-        hasta = min(hasta, dias_del_mes)
-        tramo = actual[(dia >= desde) & (dia <= hasta)]
-        dias = hasta - desde + 1
-        base = float(tramo[m.C_BASE].sum())
-        neta = float(tramo[m.C_GANANCIA_NETA].sum())
-        filas.append({
-            "semana": f"S{n} ({desde}-{hasta})",
-            "dias": dias,
-            "operaciones": len(tramo),
-            "facturacion": base,
-            "facturacion_diaria": base / dias,
-            "margen_neto": neta / base * 100 if base else 0.0,
-        })
-    return pd.DataFrame(filas)
-
+# Las semanas (1-7, 8-14, 15-21, 22 a fin de mes) salen de semanas.py. Se
+# compara la facturación POR DÍA: por total, la S4 "ganaría" por tener más días.
 
 def mod_evolucion(df: pd.DataFrame, periodo: str,
              params: Parametros | None = None) -> Seccion | None:
@@ -337,6 +310,55 @@ def mod_integridad(df: pd.DataFrame, periodo: str,
     ]
     return Seccion("mod.integridad", "Nota de integridad de datos",
                    frases=frases, tablas={"reexpresiones": tabla})
+
+
+# ──────────────────────────────────────────────────────────────────────
+# mod.proyecciones — cómo le fue a las proyecciones del mes (F6.1)
+# ──────────────────────────────────────────────────────────────────────
+
+def _canal_de(df: pd.DataFrame) -> str:
+    """Qué sub-canal hay en la tabla: cada uno se compara con su registro."""
+    unicos = set(df[cfg.CANAL].dropna().unique())
+    return {frozenset({cfg.CANAL_VERDE}): "canal_verde",
+            frozenset({cfg.STOCK_VERDE}): "stock_verde"}.get(frozenset(unicos), "ambos")
+
+
+def mod_proyecciones(df: pd.DataFrame, periodo: str,
+                     params: Parametros | None = None) -> Seccion | None:
+    """Condición de entrada: hay proyecciones registradas de este mes."""
+    registro = pry.leer_registro(cfg.DIR_PROYECCIONES / "registro.csv")
+    if registro.empty:
+        return None
+    tabla = pry.diario_por_mes(filtrar_periodo(df, periodo)).get(periodo)
+    if tabla is None:
+        return None
+    t = pry.comparar_con_cierre(registro, tabla, periodo, _canal_de(df))
+    if t.empty:
+        return None
+
+    def pct1(x: float) -> str:
+        return f"{x:+.1f}%".replace(".", ",")
+
+    usadas = t[t["usado"]]
+    u = fila(usadas, usadas.index[-1]) if not usadas.empty else fila(t, t.index[-1])
+    frases = [
+        f"La última proyección (día {u['dia_corte']}, método {u['metodo']}) estimó "
+        f"{pesos(u['proyectado'])} de facturación: {pct1(u['error_facturacion'])} contra "
+        f"el cierre. La semana que más explica la diferencia es la {u['semana']}.",
+        "[Completar: qué pasó en esa semana que la proyección no podía saber.]",
+    ]
+    return Seccion("mod.proyecciones", "Cómo le fue a las proyecciones",
+                   frases=frases, tablas={"proyecciones": pd.DataFrame({
+                       "Corte": [f"Día {x}" for x in t["dia_corte"]],
+                       "Método": [f"{x}{' (usado)' if y else ''}"
+                                  for x, y in zip(t["metodo"], t["usado"])],
+                       "Proyectó": [pesos(x) for x in t["proyectado"]],
+                       "Error facturación": [pct1(x) for x in t["error_facturacion"]],
+                       "Error ganancia": [pct1(x) for x in t["error_ganancia_neta"]],
+                       "Error ventas": [pct1(x) for x in t["error_operaciones"]],
+                       "Error margen": [pp(x) for x in t["error_margen"]],
+                       "Semana": t["semana"],
+                   })})
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -532,6 +554,7 @@ def mod_carga_siguiente(df: pd.DataFrame, periodo: str,
 
 # Orden de la tabla de módulos del spec (§5.2).
 MODULOS = [mod_integridad, mod_factor_del_mes, mod_logistica, mod_evolucion,
+           mod_proyecciones,
            mod_capacidad, mod_evolucion_larga, mod_graduacion, mod_carga_siguiente]
 
 

@@ -25,6 +25,7 @@ from plotly.offline import get_plotlyjs
 from . import config as cfg
 from . import metrics as m
 from .preliminar import Preliminar
+from .semanas import limites
 from .sections import UMBRAL_RELEVANCIA, nombre_periodo, pct, pesos, porcentaje, pp
 
 VERDE, VERDE_CLARO, GRIS, ROJO, AMBAR = "#1B5E3F", "#8DB8A0", "#6B6B6B", "#B3402F", "#D9A21B"
@@ -103,6 +104,8 @@ def _b3_proyeccion(p: Preliminar) -> str:
         """Ventas como cantidad (con decimales solo en los ritmos); el resto en pesos."""
         if x is None or pd.isna(x):
             return "—"
+        if metrica == "Margen neto":
+            return porcentaje(x)
         if metrica != "Ventas":
             return pesos(x)
         return f"{x:,.{decimales}f}".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -112,15 +115,83 @@ def _b3_proyeccion(p: Preliminar) -> str:
         "Proyección al cierre": [f(mt, x) for mt, x in zip(t["metrica"], t["proyeccion"])],
         f"{nombre_periodo(p.anterior).capitalize()} completo":
             [f(mt, x) for mt, x in zip(t["metrica"], t["mes_anterior"])],
+        "Variación proyectada": [_variacion(x, "pp" if mt == "Margen neto" else "%")
+                                 for mt, x in zip(t["metrica"], t["variacion"])],
         "Ritmo diario actual": [f(mt, x, 1) for mt, x in zip(t["metrica"], t["ritmo_actual"])],
         "Ritmo para igualar": [f(mt, x, 1) for mt, x in zip(t["metrica"], t["ritmo_igualar"])],
         f"Ritmo para superar (+{cfg.META_SUPERAR_PCT:.0f}%)":
             [f(mt, x, 1) for mt, x in zip(t["metrica"], t["ritmo_superar"])],
     })
-    nota = ('<p class="nota">Proyección lineal: supone que el resto del mes sigue al '
-            f'ritmo promedio de los días 1 a {p.dia_corte}. Es una estimación, no un '
-            'resultado.</p>')
+    e = p.aprendido.elegida
+    como = {"lineal": f"supone que el resto del mes sigue al ritmo promedio de los días 1 a "
+                      f"{p.dia_corte}",
+            "semanal": f"supone que el mes se reparte entre semanas como en los "
+                       f"{len(p.aprendido.meses)} meses cerrados anteriores"}[e.metodo]
+    error = ""
+    if e.error_historico is not None and p.dia_corte < p.dias_mes:
+        # Rango = proyección ± error promedio, sin bajar de lo que ya se vendió.
+        total, desvio = float(e.total["facturacion"]), e.error_historico / 100
+        piso = max(total * (1 - desvio), float(e.real["facturacion"].sum()))
+        error = (f" En el pasado se equivocó en promedio un "
+                 f"{porcentaje(e.error_historico, 1)} en facturación: un rango razonable "
+                 f"para el cierre va de {pesos(piso)} a {pesos(total * (1 + desvio))}.")
+    nota = (f'<p class="nota"><b>Método {e.metodo}</b>: {como}. Se usó porque {_e(e.motivo)}.'
+            f'{error} Es una estimación, no un resultado.</p>')
     return _tabla(filas) + nota
+
+
+def _b3_aprendizaje(p: Preliminar) -> str:
+    """Lo que hace auditable a la proyección: el perfil y el backtest."""
+    a = p.aprendido
+    if a.perfil is None:
+        return ""
+    nombres = {"facturacion": "Facturación", "ganancia_neta": "Ganancia neta",
+               "operaciones": "Ventas"}
+    forma = pd.DataFrame({"Semana": ["S1 (1-7)", "S2 (8-14)", "S3 (15-21)", "S4 (22-fin)"],
+                          **{n: [porcentaje(x * 100, 1) for x in a.perfil[c]]
+                             for c, n in nombres.items()}})
+    html_ = (f"<details><summary>Qué aprendió el motor ({a.meses[0]} a {a.meses[-1]}) y cuánto "
+             f"se equivoca</summary><h4>Qué parte del mes se vende en cada semana</h4>"
+             f"{_tabla(forma)}")
+    if not a.precision.empty:
+        t = a.precision
+        html_ += "<h4>Precisión histórica: error promedio contra el cierre real</h4>" + _tabla(
+            pd.DataFrame({
+                "Corte": [f"Día {x}" for x in t["corte"]], "Método": t["metodo"],
+                "Facturación": [porcentaje(x, 1) for x in t["error_facturacion"]],
+                "Ganancia neta": [porcentaje(x, 1) for x in t["error_ganancia_neta"]],
+                "Ventas": [porcentaje(x, 1) for x in t["error_operaciones"]],
+                "Margen": [f"{x:.2f} pp".replace(".", ",") for x in t["error_margen"]],
+                "Meses probados": t["meses"]}))
+    return html_ + "</details>"
+
+
+def _b3_seguimiento(p: Preliminar) -> str:
+    """Proyecciones ya registradas: las de este mes y las del mes que cerró."""
+    partes = []
+    if not p.previas.empty:
+        t = p.previas.sort_values(["dia_corte", "generado"])
+        partes.append("<h3>Proyecciones anteriores de este mes</h3>" + _tabla(pd.DataFrame({
+            "Generada": t["generado"], "Corte": [f"Día {int(x)}" for x in t["dia_corte"]],
+            "Método": [f"{x}{' (usado)' if y else ''}" for x, y in zip(t["metodo"], t["usado"])],
+            "Facturación": [pesos(x) for x in t["facturacion"]],
+            "Ganancia neta": [pesos(x) for x in t["ganancia_neta"]],
+            "Margen": [porcentaje(x) for x in t["margen_neto"]]})))
+    if not p.cierre_anterior.empty:
+        t = p.cierre_anterior
+        partes.append(f"<h3>Cómo le fue a las proyecciones de {_e(nombre_periodo(p.anterior))}"
+                      "</h3>" + _tabla(pd.DataFrame({
+            "Corte": [f"Día {x}" for x in t["dia_corte"]],
+            "Método": [f"{x}{' (usado)' if y else ''}" for x, y in zip(t["metodo"], t["usado"])],
+            "Proyectó": [pesos(x) for x in t["proyectado"]],
+            "Cerró en": [pesos(x) for x in t["real"]],
+            "Error facturación": [pct(x) for x in t["error_facturacion"]],
+            "Error ganancia": [pct(x) for x in t["error_ganancia_neta"]],
+            "Error ventas": [pct(x) for x in t["error_operaciones"]],
+            "Error margen": [pp(x) for x in t["error_margen"]],
+            "Semana que más lo explica": [f"{s} ({pesos(d)})" for s, d in
+                                          zip(t["semana"], t["dif_semana"])]})))
+    return "".join(partes)
 
 
 def _b4_movimientos(p: Preliminar) -> str:
@@ -159,11 +230,34 @@ def _g_acumulado(p: Preliminar) -> str:
                     line=dict(color=GRIS, width=2))
     fig.add_scatter(x=t["dia"], y=t["actual"], name=nombre_periodo(p.periodo),
                     line=dict(color=VERDE, width=3))
-    fig.add_scatter(x=t["dia"], y=t["proyeccion"], name="Proyección lineal",
+    fig.add_scatter(x=t["dia"], y=t["proyeccion"], name=f"Proyección ({p.aprendido.elegida.metodo})",
                     line=dict(color=VERDE, width=2, dash="dot"))
     fig.update_layout(title="Facturación acumulada día por día",
                       xaxis_title="Día del mes", yaxis_title="Facturación",
                       hovermode="x unified", legend=dict(orientation="h", y=-0.2))
+    return _figura(fig)
+
+
+def _g_semanal(p: Preliminar) -> str:
+    """Un par de barras por semana. Pleno: vendido. Claro: proyectado."""
+    e = p.aprendido.elegida
+    ejes = [f"S{n} ({a}-{b})" for n, (a, b) in enumerate(limites(p.dias_mes), start=1)]
+    fig = go.Figure()
+    for grupo, (col, nombre, color, claro) in enumerate((
+            ("facturacion", "Facturación", VERDE_CLARO, "#DCEAE2"),
+            ("ganancia_neta", "Ganancia neta", VERDE, "#A9C2B5"))):
+        fig.add_bar(x=ejes, y=e.real[col].tolist(), name=nombre, marker_color=color,
+                    offsetgroup=grupo)
+        if p.dia_corte < p.dias_mes:
+            # base = desde dónde arranca la barra: se apoya sobre lo ya vendido.
+            fig.add_bar(x=ejes, y=e.falta[col].tolist(), base=e.real[col].tolist(),
+                        name=f"{nombre} proyectada", offsetgroup=grupo,
+                        marker=dict(color=claro, line=dict(color=color, width=1)),
+                        customdata=(e.real[col] + e.falta[col]).tolist(),
+                        hovertemplate="falta %{y:,.0f}<br>semana completa %{customdata:,.0f}")
+    fig.update_layout(title="Facturación y ganancia neta por semana del mes",
+                      barmode="group", hovermode="x unified",
+                      legend=dict(orientation="h", y=-0.2))
     return _figura(fig)
 
 
@@ -321,7 +415,8 @@ def _panel(clave: str, p: Preliminar, activo: bool) -> str:
     <div class="panel{' activo' if activo else ''}" id="panel-{clave}">
       <section><h2>Avance del mes</h2>{_b1_cabecera(p)}</section>
       <section><h2>A igual día</h2>{_b2_igual_dia(p)}</section>
-      <section><h2>Proyección al cierre</h2>{_b3_proyeccion(p)}{_g_acumulado(p)}</section>
+      <section><h2>Proyección al cierre</h2>{_b3_proyeccion(p)}{_g_semanal(p)}
+        {_g_acumulado(p)}{_b3_aprendizaje(p)}{_b3_seguimiento(p)}</section>
       <section><h2>Qué acelera y qué frena</h2>{_b4_movimientos(p)}</section>
       <section><h2>Proveedores, plataformas y categorías</h2>
         <div class="dos"><div>{_g_proveedores(p.actual)}</div><div>{_g_plataformas(p.actual)}</div></div>

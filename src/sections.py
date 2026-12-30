@@ -359,6 +359,8 @@ def _agregar_graficos(secciones: list[Seccion], df: pd.DataFrame,
     por_id = {s.id: s for s in secciones}
     por_id["core.kpis"].graficos["evolucion"] = charts.evolucion(
         serie_mensual(df, periodo))
+    from .semanas import semanas            # import local: semanas importa sections
+    por_id["core.kpis"].graficos["semanal"] = charts.semanal(semanas(actual, periodo))
 
     plat = m.por_dimension(actual, cfg.PLATAFORMA)
     plat = plat[plat["participacion"] >= UMBRAL_RELEVANCIA]

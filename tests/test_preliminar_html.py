@@ -42,7 +42,7 @@ def test_un_panel_por_subcanal_con_el_mismo_corte(pagina):
 
 def test_declara_el_supuesto_de_proyeccion(pagina):
     """Invariante P4: la proyección se presenta como estimación."""
-    assert "Proyección lineal" in pagina and "no un resultado" in pagina
+    assert "<b>Método " in pagina and "no un resultado" in pagina
 
 
 def test_el_anexo_tiene_buscador(pagina):
@@ -80,3 +80,21 @@ def test_nombre_del_archivo_lleva_mes_y_dia(planilla, tmp_path, monkeypatch):
     monkeypatch.setattr(cfg, "DIR_SALIDA", tmp_path)
     ruta, _ = pr.generar(planilla, "2026-09", hasta=7)
     assert ruta.name == "Preliminar_2026-09_d07.html"
+
+
+def test_f61_grafico_semanal_y_seguimiento(planilla, tmp_path):
+    """Dos cortes del mismo mes: el segundo muestra el primero."""
+    salida = tmp_path / "p.html"
+    for hasta in (10, 17):
+        pr.generar(planilla, "2026-09", hasta=hasta, salida=salida)
+    pagina = salida.read_text(encoding="utf-8")
+    assert "por semana del mes" in pagina
+    assert "Proyecciones anteriores de este mes" in pagina
+    assert (tmp_path / "proyecciones" / "registro.csv").exists()
+
+
+def test_f61_el_mes_siguiente_muestra_como_le_fue(planilla, tmp_path):
+    salida = tmp_path / "p.html"
+    pr.generar(planilla, "2026-08", hasta=15, salida=salida)
+    pr.generar(planilla, "2026-09", hasta=10, salida=salida)
+    assert "Cómo le fue a las proyecciones de" in salida.read_text(encoding="utf-8")

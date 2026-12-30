@@ -6,13 +6,7 @@ import pytest
 from src import config as cfg
 from src import metrics as m
 from src import preliminar as pr
-from src import sample_data as sd
 from src.sections import filtrar_periodo
-
-
-@pytest.fixture(scope="module")
-def sinteticos():
-    return sd.generar()
 
 
 # ── Universo y fecha de corte ───────────────────────────────────────────
@@ -76,7 +70,7 @@ def test_mes_cerrado_da_lo_mismo_que_el_informe(sinteticos):
 # ── B3 · Proyección ─────────────────────────────────────────────────────
 
 def test_proyeccion_lineal(sinteticos):
-    p = pr.analizar(sinteticos, "2026-09", hasta=15)
+    p = pr.analizar(sinteticos, "2026-09", hasta=15, metodo="lineal")
     f = p.proyeccion.set_index("metrica").loc["Facturación"]
     assert f["proyeccion"] == pytest.approx(f["acumulado"] / 15 * 30)
 
